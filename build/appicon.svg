@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Standard macOS icon drop shadow -->
+    <filter id="macShadow" x="-15%" y="-12%" width="130%" height="132%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+
+    <!-- Squircle stained-glass backdrop -->
+    <radialGradient id="tileBg" cx="30%" cy="22%" r="86%">
+      <stop offset="0%" stop-color="#195560" />
+      <stop offset="48%" stop-color="#0c2a32" />
+      <stop offset="100%" stop-color="#051115" />
+    </radialGradient>
+    <radialGradient id="tileCrimsonGlow" cx="84%" cy="84%" r="55%">
+      <stop offset="0%" stop-color="#962630" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#962630" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="tileTealGlow" cx="18%" cy="14%" r="55%">
+      <stop offset="0%" stop-color="#46d9ec" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#46d9ec" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="tileGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff0c4" />
+      <stop offset="35%" stop-color="#e4ad52" />
+      <stop offset="72%" stop-color="#b98230" />
+      <stop offset="100%" stop-color="#f6d388" />
+    </linearGradient>
+
+    <!-- Emblem gradients -->
+    <radialGradient id="kfBg" cx="42%" cy="34%" r="70%">
+      <stop offset="0%" stop-color="#17515c" />
+      <stop offset="56%" stop-color="#0b262e" />
+      <stop offset="100%" stop-color="#051115" />
+    </radialGradient>
+    <radialGradient id="kfAura" cx="56%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#f6d388" stop-opacity="0.34" />
+      <stop offset="48%" stop-color="#b84a24" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#962630" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="kfGold" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#fff0c2" />
+      <stop offset="42%" stop-color="#e2ab50" />
+      <stop offset="100%" stop-color="#8c6122" />
+    </linearGradient>
+    <linearGradient id="kfCerulean" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8cf8ff" />
+      <stop offset="45%" stop-color="#22bfd0" />
+      <stop offset="100%" stop-color="#0b5c6b" />
+    </linearGradient>
+    <linearGradient id="kfTealMid" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#46d9ec" />
+      <stop offset="55%" stop-color="#148698" />
+      <stop offset="100%" stop-color="#083c48" />
+    </linearGradient>
+    <linearGradient id="kfTealDeep" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b8c9e" />
+      <stop offset="65%" stop-color="#0c4f5c" />
+      <stop offset="100%" stop-color="#06252e" />
+    </linearGradient>
+    <linearGradient id="kfCopper" x1="15%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#ffd084" />
+      <stop offset="42%" stop-color="#eb733a" />
+      <stop offset="100%" stop-color="#9e381d" />
+    </linearGradient>
+    <linearGradient id="kfBeakTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#355563" />
+      <stop offset="100%" stop-color="#0f232b" />
+    </linearGradient>
+    <linearGradient id="kfBeakBot" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#16303b" />
+      <stop offset="100%" stop-color="#071318" />
+    </linearGradient>
+
+    <clipPath id="tileClip">
+      <rect x="100" y="100" width="824" height="824" rx="185" ry="185" />
+    </clipPath>
+    <clipPath id="kfMedallionClip">
+      <circle cx="64" cy="64" r="53" />
+    </clipPath>
+  </defs>
+
+  <!-- macOS App Icon Squircle Tile (824x824 centered in 1024x1024) -->
+  <g filter="url(#macShadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#tileBg)" />
+  </g>
+
+  <g clip-path="url(#tileClip)">
+    <!-- Stained-glass atmospheric glows -->
+    <rect x="100" y="100" width="824" height="824" fill="url(#tileTealGlow)" />
+    <rect x="100" y="100" width="824" height="824" fill="url(#tileCrimsonGlow)" />
+
+    <!-- Subtle Art Nouveau corner filigree arcs inside the squircle -->
+    <g fill="none" stroke="#f6d388" stroke-width="4" opacity="0.28">
+      <path d="M148 270 C148 180, 180 148, 270 148" />
+      <path d="M876 270 C876 180, 844 148, 754 148" />
+      <path d="M148 754 C148 844, 180 876, 270 876" />
+      <path d="M876 754 C876 844, 844 876, 754 876" />
+    </g>
+    <!-- Subtle inner leaded border -->
+    <rect x="128" y="128" width="768" height="768" rx="158" ry="158" fill="none" stroke="#f6d388" stroke-width="3" opacity="0.32" />
+  </g>
+
+  <!-- Crisp gold outer bevel rim on squircle -->
+  <rect x="106" y="106" width="812" height="812" rx="179" ry="179" fill="none" stroke="url(#tileGold)" stroke-width="12" />
+
+  <!-- Centered Kingfisher Art Nouveau Medallion (scaled 5.8x from 128 -> 742.4px) -->
+  <g transform="translate(140.8, 140.8) scale(5.8)">
+    <circle cx="64" cy="64" r="56.5" fill="url(#kfBg)" stroke="url(#kfGold)" stroke-width="3.2" />
+    <circle cx="64" cy="64" r="51.5" fill="none" stroke="#f6d388" stroke-width="0.9" opacity="0.45" />
+
+    <g clip-path="url(#kfMedallionClip)">
+      <circle cx="66" cy="58" r="49" fill="url(#kfAura)" />
+      <circle cx="68" cy="48" r="23.5" fill="none" stroke="#f6d388" stroke-width="1.25" opacity="0.48" />
+      <circle cx="68" cy="48" r="28.5" fill="none" stroke="#dca248" stroke-width="0.85" stroke-dasharray="2 3.5" opacity="0.4" />
+
+      <path d="M14 96 C32 88, 50 92, 67 98 C84 103, 99 100, 114 92" fill="none" stroke="#46d9ec" stroke-width="1.8" stroke-linecap="round" opacity="0.52" />
+      <path d="M22 104 C39 98, 55 100, 72 105 C87 109, 100 106, 110 101" fill="none" stroke="#f6d388" stroke-width="1.2" stroke-linecap="round" opacity="0.38" />
+
+      <path d="M42 74 L23 92 C29 93, 36 91, 42 87 L52 78 Z" fill="url(#kfTealDeep)" stroke="#f6d388" stroke-width="1.5" stroke-linejoin="round" />
+      <path d="M58 47 C68 49, 76 56, 76 67 C76 79, 64 88, 49 87 C42 86, 38 82, 40 75 C45 67, 51 56, 58 47 Z" fill="url(#kfCopper)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
+      <path d="M64.5 55 C71 60, 71 71.5, 61.5 80 C66.5 72, 66.5 62, 60.5 56 Z" fill="#ffe6b0" opacity="0.38" />
+
+      <path d="M57 52 C43 56, 30 65, 19 79 C30 80, 43 76, 55 68 C60 64, 61 57, 57 52 Z" fill="url(#kfTealDeep)" stroke="#f6d388" stroke-width="1.5" stroke-linejoin="round" />
+      <path d="M62 46 C49 44, 34 49, 19 64 C30 65, 43 62, 54 57 C59 54, 62 50, 62 46 Z" fill="url(#kfTealMid)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
+      <path d="M61 45 C50 41, 38 43, 27 52.5 C37 52, 47 51, 56 49 Z" fill="url(#kfCerulean)" stroke="#f6d388" stroke-width="1.3" stroke-linejoin="round" />
+
+      <path d="M77 37 L110 42.5 L77 43 Z" fill="url(#kfBeakTop)" stroke="#f6d388" stroke-width="1.4" stroke-linejoin="round" />
+      <path d="M77 43 L109.5 42.5 L76 46.8 Z" fill="url(#kfBeakBot)" stroke="#f6d388" stroke-width="1.3" stroke-linejoin="round" />
+
+      <path d="M42 43.5 C48 31.5, 60 26.5, 71.5 30.5 C77.5 32.5, 80.5 36.5, 79.5 43 C75.5 48, 66.5 51, 57 50 C50 49, 45 47, 42 43.5 Z" fill="url(#kfCerulean)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
+      <path d="M52 33.5 C59 29.5, 67.5 29.5, 73.5 33.5" fill="none" stroke="#d6feff" stroke-width="1.3" stroke-linecap="round" opacity="0.72" />
+      <path d="M59 43 C62.5 41.2, 66.5 42, 67 44.5 C64 45.5, 60 45, 59 43 Z" fill="#e86f38" />
+      <path d="M58.5 46 C63.5 43.5, 69.5 43.5, 75.5 45 C72.5 50, 65.5 53, 58.5 51.5 C55.5 50.5, 56 48, 58.5 46 Z" fill="#f8f1e2" stroke="#dca248" stroke-width="0.95" />
+
+      <circle cx="71" cy="38.4" r="3.1" fill="#061216" stroke="#f6d388" stroke-width="1" />
+      <circle cx="72" cy="37.5" r="1.05" fill="#fffdf7" />
+    </g>
+
+    <circle cx="64" cy="7.5" r="2.7" fill="#46d9ec" stroke="#f6d388" stroke-width="1.2" />
+  </g>
+</svg>

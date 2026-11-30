@@ -129,6 +129,7 @@ func (a *App) startup(ctx context.Context) {
 	setSummonCallback(func(source string) {
 		a.emitWindowSummoned(source)
 	})
+	setNativeAppIcon(appIcon)
 	hideNativeWindowButtons()
 }
 

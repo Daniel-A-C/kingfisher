@@ -18,6 +18,7 @@ build-cli:
 install: build
 	rm -rf /Applications/Kingfisher.app
 	cp -R build/bin/Kingfisher.app /Applications/Kingfisher.app
+	touch /Applications/Kingfisher.app
 	mkdir -p $(GOBIN)
 	cp build/bin/kf $(GOBIN)/kf
 	@echo "Installed /Applications/Kingfisher.app and $(GOBIN)/kf"

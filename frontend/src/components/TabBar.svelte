@@ -54,33 +54,75 @@
     title="Home Menu — Project Overview (⌘0 / ⌘⇧H)"
     onclick={onToggleHome}
   >
-    <svg class="brand-crest" viewBox="0 0 38 38" aria-hidden="true">
-      <circle cx="19" cy="19" r="17" fill="rgba(12, 42, 45, 0.72)" stroke="#dca248" stroke-width="1.3" />
-      <circle cx="19" cy="19" r="14" fill="none" stroke="rgba(246, 211, 136, 0.35)" stroke-width="0.8" stroke-dasharray="2 2" />
-      <path
-        d="M6 23 C12 16, 18 9, 31 7 C26 14, 23 20, 15 26 C11 28, 8 27, 6 23 Z"
-        fill="url(#kfWingJewel)"
-        stroke="#f6d388"
-        stroke-width="1.1"
-      />
-      <path
-        d="M14 21 C19 19, 25 19, 31 24 C24 26, 18 28, 13 27"
-        fill="url(#kfBreastCopper)"
-        stroke="#f6d388"
-        stroke-width="0.9"
-      />
-      <circle cx="22.5" cy="12.5" r="1.4" fill="#fffdf7" />
+    <svg class="brand-crest" viewBox="0 0 128 128" aria-hidden="true">
       <defs>
-        <linearGradient id="kfWingJewel" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#6ae8f7" />
-          <stop offset="55%" stop-color="#1ea8b8" />
-          <stop offset="100%" stop-color="#0b4e59" />
+        <radialGradient id="kfBrandBg" cx="42%" cy="34%" r="70%">
+          <stop offset="0%" stop-color="#17515c" />
+          <stop offset="56%" stop-color="#0b262e" />
+          <stop offset="100%" stop-color="#051115" />
+        </radialGradient>
+        <radialGradient id="kfBrandAura" cx="56%" cy="48%" r="48%">
+          <stop offset="0%" stop-color="#f6d388" stop-opacity="0.32" />
+          <stop offset="48%" stop-color="#b84a24" stop-opacity="0.16" />
+          <stop offset="100%" stop-color="#962630" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="kfBrandGold" x1="12%" y1="0%" x2="88%" y2="100%">
+          <stop offset="0%" stop-color="#fff0c2" />
+          <stop offset="42%" stop-color="#e2ab50" />
+          <stop offset="100%" stop-color="#8c6122" />
         </linearGradient>
-        <linearGradient id="kfBreastCopper" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#f6d388" />
-          <stop offset="100%" stop-color="#c46d34" />
+        <linearGradient id="kfBrandCerulean" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#8cf8ff" />
+          <stop offset="45%" stop-color="#22bfd0" />
+          <stop offset="100%" stop-color="#0b5c6b" />
         </linearGradient>
+        <linearGradient id="kfBrandTealMid" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#46d9ec" />
+          <stop offset="55%" stop-color="#148698" />
+          <stop offset="100%" stop-color="#083c48" />
+        </linearGradient>
+        <linearGradient id="kfBrandTealDeep" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1b8c9e" />
+          <stop offset="65%" stop-color="#0c4f5c" />
+          <stop offset="100%" stop-color="#06252e" />
+        </linearGradient>
+        <linearGradient id="kfBrandCopper" x1="15%" y1="0%" x2="80%" y2="100%">
+          <stop offset="0%" stop-color="#ffd084" />
+          <stop offset="42%" stop-color="#eb733a" />
+          <stop offset="100%" stop-color="#9e381d" />
+        </linearGradient>
+        <linearGradient id="kfBrandBeakTop" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#355563" />
+          <stop offset="100%" stop-color="#0f232b" />
+        </linearGradient>
+        <linearGradient id="kfBrandBeakBot" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#16303b" />
+          <stop offset="100%" stop-color="#071318" />
+        </linearGradient>
+        <clipPath id="kfBrandClip">
+          <circle cx="64" cy="64" r="53" />
+        </clipPath>
       </defs>
+      <circle cx="64" cy="64" r="56.5" fill="url(#kfBrandBg)" stroke="url(#kfBrandGold)" stroke-width="4" />
+      <circle cx="64" cy="64" r="51" fill="none" stroke="#f6d388" stroke-width="1" opacity="0.45" />
+      <g clip-path="url(#kfBrandClip)">
+        <circle cx="66" cy="58" r="49" fill="url(#kfBrandAura)" />
+        <circle cx="68" cy="48" r="23.5" fill="none" stroke="#f6d388" stroke-width="1.3" opacity="0.46" />
+        <path d="M14 96 C32 88, 50 92, 67 98 C84 103, 99 100, 114 92" fill="none" stroke="#46d9ec" stroke-width="2" stroke-linecap="round" opacity="0.5" />
+        <path d="M42 74 L23 92 C29 93, 36 91, 42 87 L52 78 Z" fill="url(#kfBrandTealDeep)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
+        <path d="M58 47 C68 49, 76 56, 76 67 C76 79, 64 88, 49 87 C42 86, 38 82, 40 75 C45 67, 51 56, 58 47 Z" fill="url(#kfBrandCopper)" stroke="#f6d388" stroke-width="1.7" stroke-linejoin="round" />
+        <path d="M57 52 C43 56, 30 65, 19 79 C30 80, 43 76, 55 68 C60 64, 61 57, 57 52 Z" fill="url(#kfBrandTealDeep)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
+        <path d="M62 46 C49 44, 34 49, 19 64 C30 65, 43 62, 54 57 C59 54, 62 50, 62 46 Z" fill="url(#kfBrandTealMid)" stroke="#f6d388" stroke-width="1.7" stroke-linejoin="round" />
+        <path d="M61 45 C50 41, 38 43, 27 52.5 C37 52, 47 51, 56 49 Z" fill="url(#kfBrandCerulean)" stroke="#f6d388" stroke-width="1.4" stroke-linejoin="round" />
+        <path d="M77 37 L110 42.5 L77 43 Z" fill="url(#kfBrandBeakTop)" stroke="#f6d388" stroke-width="1.5" stroke-linejoin="round" />
+        <path d="M77 43 L109.5 42.5 L76 46.8 Z" fill="url(#kfBrandBeakBot)" stroke="#f6d388" stroke-width="1.4" stroke-linejoin="round" />
+        <path d="M42 43.5 C48 31.5, 60 26.5, 71.5 30.5 C77.5 32.5, 80.5 36.5, 79.5 43 C75.5 48, 66.5 51, 57 50 C50 49, 45 47, 42 43.5 Z" fill="url(#kfBrandCerulean)" stroke="#f6d388" stroke-width="1.7" stroke-linejoin="round" />
+        <path d="M59 43 C62.5 41.2, 66.5 42, 67 44.5 C64 45.5, 60 45, 59 43 Z" fill="#e86f38" />
+        <path d="M58.5 46 C63.5 43.5, 69.5 43.5, 75.5 45 C72.5 50, 65.5 53, 58.5 51.5 C55.5 50.5, 56 48, 58.5 46 Z" fill="#f8f1e2" stroke="#dca248" stroke-width="1" />
+        <circle cx="71" cy="38.4" r="3.2" fill="#061216" stroke="#f6d388" stroke-width="1.1" />
+        <circle cx="72" cy="37.5" r="1.1" fill="#fffdf7" />
+      </g>
+      <circle cx="64" cy="7.5" r="2.8" fill="#46d9ec" stroke="#f6d388" stroke-width="1.2" />
     </svg>
     <div class="brand-wordmark">
       <span class="brand-name">KINGFISHER</span>

@@ -121,11 +121,24 @@ static void kfHideNativeWindowButtons(void) {
         }
     });
 }
+static void kfSetApplicationIcon(const void *bytes, int length) {
+    if (bytes == NULL || length <= 0) {
+        return;
+    }
+    NSData *data = [NSData dataWithBytes:bytes length:(NSUInteger)length];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSImage *img = [[NSImage alloc] initWithData:data];
+        if (img != nil) {
+            [NSApp setApplicationIconImage:img];
+        }
+    });
+}
 */
 import "C"
 
 import (
 	"sync"
+	"unsafe"
 )
 
 var (
@@ -165,4 +178,14 @@ func hideNativeWindowButtons() {
 // independently of window opacity, hiding macOS's murky NSVisualEffectView material.
 func setNativeWindowBlur(blur float64) {
 	C.kfApplyWindowBlur(C.double(blur))
+}
+
+// setNativeAppIcon explicitly applies the PNG app icon to NSApp so macOS
+// shows the Kingfisher icon in the Dock and Cmd+Tab switcher in both bundled
+// builds and wails dev sessions.
+func setNativeAppIcon(iconPNG []byte) {
+	if len(iconPNG) == 0 {
+		return
+	}
+	C.kfSetApplicationIcon(unsafe.Pointer(&iconPNG[0]), C.int(len(iconPNG)))
 }

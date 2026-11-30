@@ -13,6 +13,9 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed build/appicon.png
+var appIcon []byte
+
 func main() {
 	app := NewApp()
 
@@ -46,6 +49,7 @@ func main() {
 			About: &mac.AboutInfo{
 				Title:   "Kingfisher",
 				Message: "Fast local-first Art Nouveau project manager.\n© 2026 Daniel Carroll",
+				Icon:    appIcon,
 			},
 		},
 	})
