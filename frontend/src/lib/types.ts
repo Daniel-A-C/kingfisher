@@ -16,9 +16,11 @@ export interface Task {
   title: string;
   status: string;
   priority: Priority;
+  pinned?: boolean;
   tags: string[];
   created: string;
   updated: string;
+  completed_at?: string;
   description: string;
   raw_input?: string;
   agent_notes: string;
@@ -34,6 +36,7 @@ export interface TaskPatch {
   title?: string;
   status?: string;
   priority?: Priority;
+  pinned?: boolean;
   tags?: string[];
   has_tags?: boolean;
   description?: string;

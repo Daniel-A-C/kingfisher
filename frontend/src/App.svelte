@@ -11,7 +11,8 @@
   } from './lib/types';
   import TabBar from './components/TabBar.svelte';
   import MacWindowControls from './components/MacWindowControls.svelte';
-  import KanbanBoard from './components/KanbanBoard.svelte';
+  import TaskField from './components/TaskField.svelte';
+  import ChronicleView from './components/ChronicleView.svelte';
   import HomeView from './components/HomeView.svelte';
   import QuickCaptureModal from './components/QuickCaptureModal.svelte';
   import TaskDetailDrawer from './components/TaskDetailDrawer.svelte';
@@ -44,6 +45,7 @@
   let settingsOpen = $state(false);
   let captureOpen = $state(false);
   let homeOpen = $state(false);
+  let chronicleOpen = $state(false);
   let projectOverviews = $state<ProjectOverview[]>([]);
   let overviewsLoading = $state(false);
   let captureColumn = $state('ready');
@@ -168,6 +170,15 @@
         return;
       }
 
+      // Cmd + L -> Toggle Horta Conservatory Chronicle (Completed Work Sub-Window)
+      if (meta && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        if (activeBoard && !showingHome) {
+          chronicleOpen = !chronicleOpen;
+        }
+        return;
+      }
+
       // Cmd + 0 or Cmd + Shift + H -> Toggle Home Menu
       if (
         (meta && !e.shiftKey && !e.altKey && e.key === '0') ||
@@ -252,7 +263,9 @@
         }
         if (e.key === 'Escape') {
           e.preventDefault();
-          if (homeOpen && activeBoard) {
+          if (chronicleOpen) {
+            chronicleOpen = false;
+          } else if (homeOpen && activeBoard) {
             homeOpen = false;
           } else {
             api.hideWindow();
@@ -271,6 +284,7 @@
   async function handleSelectTab(path: string) {
     selectedTaskID = null;
     homeOpen = false;
+    chronicleOpen = false;
     appState = await api.setActiveTab(path);
   }
 
@@ -278,6 +292,7 @@
     try {
       selectedTaskID = null;
       homeOpen = false;
+      chronicleOpen = false;
       appState = await api.openProjectTab(path);
     } catch (err) {
       showToast(`Could not open project: ${err}`);
@@ -394,6 +409,29 @@
     } catch (err) {
       showToast(`Failed to move task: ${err}`);
     }
+  }
+
+  async function handleTogglePin(taskID: string) {
+    if (!appState.active_tab) return;
+    try {
+      const updated = await api.togglePinTask(appState.active_tab, taskID);
+      appState = {
+        ...appState,
+        boards: { ...appState.boards, [appState.active_tab]: updated },
+      };
+    } catch (err) {
+      showToast(`Failed to pin task: ${err}`);
+    }
+  }
+
+  async function handleCompleteTask(taskID: string) {
+    await handleMoveTask(taskID, 'done', -1);
+    showToast(`❧ ${taskID} landed in the Conservatory Chronicle`);
+  }
+
+  async function handleReopenTask(taskID: string) {
+    await handleMoveTask(taskID, 'ready', -1);
+    showToast(`✦ ${taskID} returned to Open Tasks`);
   }
 
   async function handleDeleteTask(taskID: string) {
@@ -551,17 +589,28 @@
       onReturnToBoard={() => (homeOpen = false)}
     />
   {:else if activeBoard}
-    <KanbanBoard
-      board={activeBoard}
-      projectPath={appState.active_tab}
-      parseError={activeError}
-      onSelectTask={(t) => (selectedTaskID = t.id)}
-      onMoveTask={handleMoveTask}
-      onQuickAddInColumn={(colID) => {
-        captureColumn = colID;
-        captureOpen = true;
-      }}
-    />
+    {#if chronicleOpen}
+      <ChronicleView
+        board={activeBoard}
+        onBack={() => (chronicleOpen = false)}
+        onSelectTask={(t) => (selectedTaskID = t.id)}
+        onReopenTask={handleReopenTask}
+      />
+    {:else}
+      <TaskField
+        board={activeBoard}
+        projectPath={appState.active_tab}
+        parseError={activeError}
+        onSelectTask={(t) => (selectedTaskID = t.id)}
+        onTogglePin={handleTogglePin}
+        onCompleteTask={handleCompleteTask}
+        onOpenChronicle={() => (chronicleOpen = true)}
+        onQuickCapture={() => {
+          captureColumn = 'ready';
+          captureOpen = true;
+        }}
+      />
+    {/if}
   {:else}
     <section class="empty-aviary">
       <div class="aviary-arch">

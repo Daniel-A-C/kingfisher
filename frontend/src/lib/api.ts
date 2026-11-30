@@ -63,6 +63,7 @@ declare global {
             targetStatus: string,
             targetIndex: number
           ): Promise<Board>;
+          TogglePinTask(projectPath: string, taskID: string): Promise<Board>;
           DeleteTask(projectPath: string, taskID: string): Promise<Board>;
           SetOpacity(opacity: number): Promise<Preferences>;
           PreviewBlur(blur: number): Promise<void>;
@@ -121,6 +122,8 @@ export const api = {
     targetStatus: string,
     targetIndex: number
   ) => backend().MoveTask(projectPath, taskID, targetStatus, targetIndex),
+  togglePinTask: (projectPath: string, taskID: string) =>
+    backend().TogglePinTask(projectPath, taskID),
   deleteTask: (projectPath: string, taskID: string) =>
     backend().DeleteTask(projectPath, taskID),
   setOpacity: (opacity: number) => backend().SetOpacity(opacity),

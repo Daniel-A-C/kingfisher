@@ -182,9 +182,24 @@ func (b *Board) UpdateTask(id string, patch TaskPatch) (Task, error) {
 					return Task{}, fmt.Errorf("unknown column status %q", *patch.Status)
 				}
 				t.Status = *patch.Status
+				if t.Status == "done" {
+					t.Pinned = false
+					if t.CompletedAt == "" {
+						t.CompletedAt = nowISO()
+					}
+				} else {
+					t.CompletedAt = ""
+				}
 			}
 			if patch.Priority != nil {
 				t.Priority = NormalizePriority(*patch.Priority)
+			}
+			if patch.Pinned != nil {
+				if t.Status != "done" {
+					t.Pinned = *patch.Pinned
+				} else {
+					t.Pinned = false
+				}
 			}
 			if patch.HasTags {
 				clean := make([]string, 0, len(patch.Tags))
@@ -232,7 +247,16 @@ func (b *Board) MoveTask(id, targetStatus string, targetIndex int, appendNote st
 
 	task := b.Tasks[foundIdx]
 	task.Status = targetStatus
-	task.Updated = nowISO()
+	now := nowISO()
+	task.Updated = now
+	if targetStatus == "done" {
+		task.Pinned = false
+		if task.CompletedAt == "" {
+			task.CompletedAt = now
+		}
+	} else {
+		task.CompletedAt = ""
+	}
 
 	if note := strings.TrimSpace(appendNote); note != "" {
 		if strings.TrimSpace(task.AgentNotes) == "" {
@@ -286,9 +310,43 @@ func (b *Board) DeleteTask(id string) error {
 	return fmt.Errorf("task %q not found", id)
 }
 
-// NextReadyTask returns the highest-priority task in the "ready" column
-// (falling back to "backlog" if no "ready" tasks exist).
+// TogglePin toggles whether an uncompleted task is pinned to the top "Selected Next"
+// queue so coding agents and the user immediately see it as the next work item.
+func (b *Board) TogglePin(id string) (Task, error) {
+	for i := range b.Tasks {
+		if strings.EqualFold(b.Tasks[i].ID, id) {
+			t := &b.Tasks[i]
+			if t.Status == "done" {
+				t.Pinned = false
+			} else {
+				t.Pinned = !t.Pinned
+			}
+			t.Updated = nowISO()
+			return *t, nil
+		}
+	}
+	return Task{}, fmt.Errorf("task %q not found", id)
+}
+
+// NextReadyTask returns the highest-priority pinned uncompleted task first
+// (the user's explicit "Selected Next" queue), then falls back to the highest-priority
+// task in "ready" (and finally "backlog").
 func (b *Board) NextReadyTask() (*Task, bool) {
+	var bestPinned *Task
+	for i := range b.Tasks {
+		t := &b.Tasks[i]
+		if t.Status == "done" || !t.Pinned {
+			continue
+		}
+		if bestPinned == nil || PriorityRank(t.Priority) > PriorityRank(bestPinned.Priority) {
+			bestPinned = t
+		}
+	}
+	if bestPinned != nil {
+		cp := *bestPinned
+		return &cp, true
+	}
+
 	pickBest := func(status string) *Task {
 		var best *Task
 		for i := range b.Tasks {

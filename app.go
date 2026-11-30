@@ -707,6 +707,24 @@ func (a *App) MoveTask(projectPath, taskID, targetStatus string, targetIndex int
 	return b, nil
 }
 
+// TogglePinTask pins or unpins an open task so it rises to the top "Selected Next" queue.
+func (a *App) TogglePinTask(projectPath, taskID string) (*board.Board, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	b, ok := a.boards[projectPath]
+	if !ok {
+		return nil, fmt.Errorf("project not loaded: %s", projectPath)
+	}
+	if _, err := b.TogglePin(taskID); err != nil {
+		return nil, err
+	}
+	if err := a.saveBoardLocked(projectPath, b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
 // DeleteTask deletes a task from the project board.
 func (a *App) DeleteTask(projectPath, taskID string) (*board.Board, error) {
 	a.mu.Lock()

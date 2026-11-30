@@ -35,16 +35,18 @@ type Column struct {
 
 // Task represents a single card/issue in the project board.
 type Task struct {
-	ID          string   `yaml:"id"                    json:"id"`
-	Title       string   `yaml:"title"                 json:"title"`
-	Status      string   `yaml:"status"                json:"status"`
-	Priority    string   `yaml:"priority"              json:"priority"`
-	Tags        []string `yaml:"tags,omitempty"        json:"tags"`
-	Created     string   `yaml:"created"               json:"created"`
-	Updated     string   `yaml:"updated"               json:"updated"`
-	Description string   `yaml:"description,omitempty" json:"description"`
-	RawInput    string   `yaml:"raw_input,omitempty"   json:"raw_input,omitempty"`
-	AgentNotes  string   `yaml:"agent_notes"           json:"agent_notes"`
+	ID          string   `yaml:"id"                     json:"id"`
+	Title       string   `yaml:"title"                  json:"title"`
+	Status      string   `yaml:"status"                 json:"status"`
+	Priority    string   `yaml:"priority"               json:"priority"`
+	Pinned      bool     `yaml:"pinned,omitempty"       json:"pinned,omitempty"`
+	Tags        []string `yaml:"tags,omitempty"         json:"tags"`
+	Created     string   `yaml:"created"                json:"created"`
+	Updated     string   `yaml:"updated"                json:"updated"`
+	CompletedAt string   `yaml:"completed_at,omitempty" json:"completed_at,omitempty"`
+	Description string   `yaml:"description,omitempty"  json:"description"`
+	RawInput    string   `yaml:"raw_input,omitempty"    json:"raw_input,omitempty"`
+	AgentNotes  string   `yaml:"agent_notes"            json:"agent_notes"`
 }
 
 // TaskPatch holds optional updates for an existing task.
@@ -52,6 +54,7 @@ type TaskPatch struct {
 	Title       *string  `json:"title,omitempty"`
 	Status      *string  `json:"status,omitempty"`
 	Priority    *string  `json:"priority,omitempty"`
+	Pinned      *bool    `json:"pinned,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
 	HasTags     bool     `json:"has_tags,omitempty"`
 	Description *string  `json:"description,omitempty"`

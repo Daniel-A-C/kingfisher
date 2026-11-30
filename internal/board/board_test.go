@@ -101,3 +101,36 @@ func TestCRUDAndAtomicRoundTrip(t *testing.T) {
 		t.Fatalf("unexpected loaded board: %+v", loaded)
 	}
 }
+
+func TestPinnedPriorityAndCompletion(t *testing.T) {
+	dir := t.TempDir()
+	b, _, err := InitProject(dir, "Kingfisher", "KF", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b.AddTask("Low task to pin", "backlog", "low", "", nil)
+	b.AddTask("High unpinned task", "ready", "high", "", nil)
+
+	// Pinning KF-1 should make it the #1 next task for coding agents even though KF-2 is higher priority.
+	pinned, err := b.TogglePin("KF-1")
+	if err != nil || !pinned.Pinned {
+		t.Fatalf("expected KF-1 pinned, got %+v (err=%v)", pinned, err)
+	}
+	next, ok := b.NextReadyTask()
+	if !ok || next.ID != "KF-1" {
+		t.Fatalf("expected pinned KF-1 as NextReadyTask, got %+v", next)
+	}
+
+	// Moving KF-1 to done should automatically unpin it and stamp CompletedAt.
+	doneTask, err := b.MoveTask("KF-1", "done", -1, "Landed cleanly")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doneTask.Pinned {
+		t.Fatalf("expected done task to be unpinned")
+	}
+	if doneTask.CompletedAt == "" {
+		t.Fatalf("expected CompletedAt timestamp on done task")
+	}
+}
