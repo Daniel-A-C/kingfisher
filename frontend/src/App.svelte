@@ -50,8 +50,18 @@
   let overviewsLoading = $state(false);
   let captureColumn = $state('ready');
   let selectedTaskID = $state<string | null>(null);
+  interface UndoEntry {
+    projectPath: string;
+    taskID: string;
+    prevStatus: string;
+    prevPinned: boolean;
+    label: string;
+  }
+
   let toastMessage = $state<string | null>(null);
+  let toastHasUndo = $state(false);
   let toastTimer: number | undefined;
+  let undoStack = $state<UndoEntry[]>([]);
   let summonState = $state<'idle' | 'activate' | 'raycast'>('idle');
   let summonTimer: number | undefined;
 
@@ -79,12 +89,33 @@
       : null
   );
 
-  function showToast(msg: string) {
+  function showToast(msg: string, withUndo = false) {
     toastMessage = msg;
+    toastHasUndo = withUndo;
     if (toastTimer) window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
       toastMessage = null;
-    }, 3400);
+      toastHasUndo = false;
+    }, withUndo ? 6000 : 3400);
+  }
+
+  async function handleUndo() {
+    if (undoStack.length === 0) return;
+    const entry = undoStack[undoStack.length - 1];
+    undoStack = undoStack.slice(0, -1);
+    try {
+      let updated = await api.moveTask(entry.projectPath, entry.taskID, entry.prevStatus, -1);
+      if (entry.prevPinned) {
+        updated = await api.updateTask(entry.projectPath, entry.taskID, { pinned: true });
+      }
+      appState = {
+        ...appState,
+        boards: { ...appState.boards, [entry.projectPath]: updated },
+      };
+      showToast(`↺ Undid: ${entry.taskID} restored`);
+    } catch (err) {
+      showToast(`Undo failed: ${err}`);
+    }
   }
 
   function applyOpacityVar(val: number) {
@@ -167,6 +198,25 @@
       if (meta && !e.shiftKey && e.key === ',') {
         e.preventDefault();
         settingsOpen = true;
+        return;
+      }
+
+      // Cmd + Z -> Undo last task complete / reopen (when not typing in an input)
+      if (
+        meta &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'z' &&
+        !isTyping &&
+        !switcherOpen &&
+        !settingsOpen &&
+        !captureOpen &&
+        !selectedTaskID
+      ) {
+        if (undoStack.length > 0) {
+          e.preventDefault();
+          handleUndo();
+        }
         return;
       }
 
@@ -425,13 +475,43 @@
   }
 
   async function handleCompleteTask(taskID: string) {
+    if (!appState.active_tab || !activeBoard) return;
+    const prev = activeBoard.tasks.find((t) => t.id === taskID);
+    const projectPath = appState.active_tab;
     await handleMoveTask(taskID, 'done', -1);
-    showToast(`❧ ${taskID} landed in the Conservatory Chronicle`);
+    if (prev) {
+      undoStack = [
+        ...undoStack.slice(-19),
+        {
+          projectPath,
+          taskID,
+          prevStatus: prev.status,
+          prevPinned: Boolean(prev.pinned),
+          label: `Land ${taskID}`,
+        },
+      ];
+    }
+    showToast(`❧ ${taskID} landed in the Conservatory Chronicle`, true);
   }
 
   async function handleReopenTask(taskID: string) {
+    if (!appState.active_tab || !activeBoard) return;
+    const prev = activeBoard.tasks.find((t) => t.id === taskID);
+    const projectPath = appState.active_tab;
     await handleMoveTask(taskID, 'ready', -1);
-    showToast(`✦ ${taskID} returned to Open Tasks`);
+    if (prev) {
+      undoStack = [
+        ...undoStack.slice(-19),
+        {
+          projectPath,
+          taskID,
+          prevStatus: prev.status,
+          prevPinned: Boolean(prev.pinned),
+          label: `Reopen ${taskID}`,
+        },
+      ];
+    }
+    showToast(`✦ ${taskID} returned to Open Tasks`, true);
   }
 
   async function handleDeleteTask(taskID: string) {
@@ -635,7 +715,14 @@
   {/if}
 
   {#if toastMessage}
-    <div class="kf-toast" role="status">{toastMessage}</div>
+    <div class="kf-toast" role="status">
+      <span>{toastMessage}</span>
+      {#if toastHasUndo && undoStack.length > 0}
+        <button type="button" class="toast-undo-btn" onclick={handleUndo}>
+          ↺ Undo <span class="kf-kbd">⌘Z</span>
+        </button>
+      {/if}
+    </div>
   {/if}
 
   <QuickCaptureModal
@@ -740,6 +827,9 @@
     bottom: 22px;
     left: 50%;
     transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
     padding: 8px 18px;
     border-radius: 999px;
     border: 1.5px solid var(--kf-cerulean);
@@ -750,5 +840,26 @@
       0 10px 30px rgba(0, 0, 0, 0.55),
       0 0 14px rgba(70, 217, 236, 0.22);
     z-index: 100;
+  }
+
+  .toast-undo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--kf-lead-gold-bright);
+    background: rgba(220, 162, 72, 0.2);
+    color: var(--kf-ochre);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .toast-undo-btn:hover {
+    background: rgba(70, 217, 236, 0.26);
+    border-color: var(--kf-cerulean);
+    color: #ffffff;
   }
 </style>
