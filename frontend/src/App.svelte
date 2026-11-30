@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, subscribeEvents } from './lib/api';
+  import { createBreathWaveController } from './lib/breathWave';
   import type {
     AIConfig,
     AppState,
@@ -62,18 +63,11 @@
   let toastHasUndo = $state(false);
   let toastTimer: number | undefined;
   let undoStack = $state<UndoEntry[]>([]);
-  let summonState = $state<'idle' | 'activate' | 'raycast'>('idle');
-  let summonTimer: number | undefined;
+  let shellEl: HTMLElement | null = $state(null);
+  const breathWave = createBreathWaveController();
 
-  function triggerSummonBloom(source: string) {
-    summonState = 'idle';
-    if (summonTimer) window.clearTimeout(summonTimer);
-    requestAnimationFrame(() => {
-      summonState = source === 'raycast' ? 'raycast' : 'activate';
-      summonTimer = window.setTimeout(() => {
-        summonState = 'idle';
-      }, 820);
-    });
+  function triggerOpeningBreath(source: string) {
+    breathWave.trigger(shellEl, source, appState.preferences.reduce_motion);
   }
 
   let activeBoard = $derived(
@@ -156,6 +150,9 @@
         if (!s.active_tab && s.projects.length > 0) {
           refreshProjectOverviews();
         }
+        requestAnimationFrame(() => {
+          triggerOpeningBreath('launch');
+        });
       })
       .catch((err) => showToast(String(err)));
 
@@ -180,7 +177,7 @@
         applyOpacityVar(state.preferences.opacity);
       },
       onWindowSummoned: ({ source }) => {
-        triggerSummonBloom(source);
+        triggerOpeningBreath(source);
       },
     });
 
@@ -327,6 +324,7 @@
     window.addEventListener('keydown', onKeyDown);
     return () => {
       unsub();
+      breathWave.cleanup();
       window.removeEventListener('keydown', onKeyDown);
     };
   });
@@ -530,12 +528,11 @@
 </script>
 
 <main
+  bind:this={shellEl}
   class="kf-shell"
   class:high-contrast={appState.preferences.high_contrast}
   class:reduce-motion={appState.preferences.reduce_motion}
   class:fully-transparent={appState.preferences.opacity <= 0.001}
-  class:summoned={summonState !== 'idle'}
-  class:summoned-raycast={summonState === 'raycast'}
 >
   <!-- Horta Whiplash & Mucha Celestial Stained-Glass Backdrop Tapestry -->
   <svg class="kf-tapestry" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -567,21 +564,9 @@
     />
   </svg>
 
-  <!-- Raycast / Summon Entrance Sunburst Halo Bloom -->
-  <svg class="kf-summon-bloom" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g transform="translate(600 400)">
-      <circle r="290" fill="none" stroke="#f6d388" stroke-width="2.5" stroke-dasharray="14 8" opacity="0.85" />
-      <circle r="245" fill="none" stroke="#46d9ec" stroke-width="1.8" opacity="0.72" />
-      <circle r="200" fill="none" stroke="#c83e47" stroke-width="1.6" stroke-dasharray="4 6" opacity="0.7" />
-      {#each Array(12) as _, idx}
-        <g transform="rotate({idx * 30})">
-          <line x1="0" y1="-195" x2="0" y2="-330" stroke="#f6d388" stroke-width="1.4" opacity="0.6" />
-          <circle cx="0" cy="-290" r="6" fill="rgba(11, 27, 32, 0.9)" stroke="#f6d388" stroke-width="1.4" />
-          <circle cx="0" cy="-290" r="2.4" fill="#46d9ec" />
-        </g>
-      {/each}
-    </g>
-  </svg>
+  <!-- Inside-Out Radial Stained-Glass Breathing Wave (Origin & Outer Edge Shimmer) -->
+  <div class="kf-breath-wave" aria-hidden="true"></div>
+  <div class="kf-edge-breath" aria-hidden="true"></div>
 
   <!-- Bottom-Left Mucha Sunburst Rosette Roundel (inspired by Zodiac) -->
   <svg class="kf-corner bl" viewBox="0 0 96 96" aria-hidden="true">

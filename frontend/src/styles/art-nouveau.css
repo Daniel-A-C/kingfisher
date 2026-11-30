@@ -110,76 +110,270 @@ body,
   opacity: calc(var(--kf-opacity) * 0.58 + 0.06);
 }
 
-/* Raycast / Summon Entrance Bloom (compositor-only, zero input lag) */
-.kf-summon-bloom {
+/* Inside-Out Radial Stained-Glass Breathing Wave (Origin, UI Elements, & Outer Edge) */
+.kf-breath-wave {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(246, 211, 136, 0.28) 0%,
+    rgba(70, 217, 236, 0.18) 26%,
+    rgba(246, 211, 136, 0.12) 48%,
+    rgba(70, 217, 236, 0.05) 66%,
+    transparent 78%
+  );
+  transform: scale(0.16);
+  will-change: transform, opacity;
+}
+
+.kf-edge-breath {
   position: absolute;
   inset: 0;
+  border-radius: 14px;
   pointer-events: none;
   z-index: 35;
   opacity: 0;
-  transform: scale(0.92);
+  border: 2px solid rgba(255, 236, 180, 0.96);
+  box-shadow:
+    inset 0 0 0 2px rgba(246, 211, 136, 0.55),
+    inset 0 0 24px rgba(246, 211, 136, 0.34),
+    inset 0 0 42px rgba(70, 217, 236, 0.24);
+  will-change: opacity, scale;
+}
+
+.kf-edge-breath::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  padding: 3px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 12%,
+    rgba(255, 240, 194, 0.92) 34%,
+    rgba(70, 217, 236, 0.85) 50%,
+    rgba(246, 211, 136, 0.88) 66%,
+    transparent 88%
+  );
+  background-size: 220% 220%;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .kf-shell.summoned:not(.reduce-motion) .kf-summon-bloom {
-    animation: kfSummonBloom 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  .kf-shell.kf-breathing:not(.reduce-motion) .kf-breath-wave {
+    animation: kfBreathWaveOut var(--kf-wave-duration, 590ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
-  .kf-shell.summoned-raycast:not(.reduce-motion) .kf-summon-bloom {
-    animation: kfRaycastBloom 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  .kf-shell.kf-breathing:not(.reduce-motion) .kf-tapestry {
+    animation: kfTapestryBreath 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
-  .kf-shell.summoned:not(.reduce-motion) .kf-corner,
-  .kf-shell.summoned:not(.reduce-motion) .kf-corner-cartouche {
-    animation: kfCornerGlow 650ms ease-out forwards;
+  /* Every visible UI element catches the outward breath at its radial delay */
+  .kf-shell.kf-breathing:not(.reduce-motion) .kf-breath-node {
+    animation: kfElementBreath 580ms cubic-bezier(0.25, 0.85, 0.35, 1) var(--kf-breath-delay, 0ms) both;
+  }
+
+  .kf-shell.kf-breathing-raycast:not(.reduce-motion) .kf-breath-node {
+    animation-duration: 640ms;
+  }
+
+  /* Card & panel surfaces receive a luminous rim glow (::before) + sweeping shimmer (::after) */
+  .kf-shell.kf-breathing:not(.reduce-motion) .kf-breath-surface {
+    position: relative;
+    overflow: clip;
+  }
+
+  .kf-shell.kf-breathing:not(.reduce-motion) .kf-breath-surface::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0;
+    box-shadow:
+      inset 0 0 0 1.5px rgba(255, 236, 180, 0.78),
+      inset 0 0 18px rgba(246, 211, 136, 0.24),
+      inset 0 0 12px rgba(70, 217, 236, 0.16);
+    animation: kfSurfaceRimGlow 580ms cubic-bezier(0.25, 0.85, 0.35, 1) var(--kf-breath-delay, 0ms) both;
+  }
+
+  .kf-shell.kf-breathing:not(.reduce-motion) .kf-breath-surface::after {
+    content: '';
+    position: absolute;
+    inset: -10% -35%;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 0;
+    background: linear-gradient(
+      112deg,
+      transparent 24%,
+      rgba(255, 240, 194, 0.24) 45%,
+      rgba(70, 217, 236, 0.22) 55%,
+      transparent 76%
+    );
+    transform: translateX(-65%);
+    animation: kfSurfaceShimmer 580ms cubic-bezier(0.25, 0.85, 0.35, 1) var(--kf-breath-delay, 0ms) both;
+  }
+
+  .kf-shell.kf-breathing-raycast:not(.reduce-motion) .kf-breath-surface::before,
+  .kf-shell.kf-breathing-raycast:not(.reduce-motion) .kf-breath-surface::after {
+    animation-duration: 640ms;
+  }
+
+  /* Outer filigree corners & side rails catch the wave at the perimeter without flipping transforms */
+  .kf-shell.kf-breathing:not(.reduce-motion) .kf-breath-ornament {
+    animation: kfOrnamentBreath 600ms cubic-bezier(0.25, 0.85, 0.35, 1) var(--kf-breath-delay, 0ms) both;
+  }
+
+  /* Outer edge of Kingfisher lights up & shimmers with the same breathing effect */
+  .kf-shell.kf-breathing:not(.reduce-motion) .kf-edge-breath {
+    animation: kfEdgeBreath 620ms cubic-bezier(0.22, 1, 0.36, 1) var(--kf-edge-delay, 340ms) both;
+  }
+
+  .kf-shell.kf-breathing:not(.reduce-motion) .kf-edge-breath::before {
+    animation: kfEdgeShimmer 620ms cubic-bezier(0.22, 1, 0.36, 1) var(--kf-edge-delay, 340ms) both;
   }
 }
 
-@keyframes kfSummonBloom {
+@keyframes kfBreathWaveOut {
   0% {
-    opacity: 0.82;
-    transform: scale(0.86) rotate(-6deg);
+    opacity: 0;
+    transform: scale(0.16);
   }
-  45% {
-    opacity: 0.42;
-    transform: scale(1.03) rotate(2deg);
+  28% {
+    opacity: 0.78;
+  }
+  70% {
+    opacity: 0.34;
   }
   100% {
     opacity: 0;
-    transform: scale(1.1) rotate(0deg);
+    transform: scale(1.18);
   }
 }
 
-@keyframes kfRaycastBloom {
+@keyframes kfTapestryBreath {
   0% {
-    opacity: 0.96;
-    transform: scale(0.78) rotate(-14deg);
+    scale: 1;
+    filter: brightness(1);
+  }
+  32% {
+    scale: 1.022;
+    filter: brightness(1.38) saturate(1.22);
+  }
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+}
+
+@keyframes kfElementBreath {
+  0% {
+    translate: 0 0;
+    scale: 1;
+    filter: brightness(1) saturate(1);
+  }
+  36% {
+    translate: var(--kf-breath-dx, 0px) var(--kf-breath-dy, 0px);
+    scale: var(--kf-breath-scale, 1.016);
+    filter: brightness(1.18) saturate(1.14);
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: brightness(1) saturate(1);
+  }
+}
+
+@keyframes kfSurfaceRimGlow {
+  0% {
+    opacity: 0;
+  }
+  36% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes kfSurfaceShimmer {
+  0% {
+    opacity: 0;
+    transform: translateX(-65%);
+  }
+  34% {
+    opacity: 0.95;
+  }
+  68% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(65%);
+  }
+}
+
+@keyframes kfOrnamentBreath {
+  0% {
+    translate: 0 0;
+    scale: 1;
+    filter: brightness(1) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.62));
   }
   38% {
-    opacity: 0.58;
-    transform: scale(1.04) rotate(4deg);
+    translate: var(--kf-breath-dx, 0px) var(--kf-breath-dy, 0px);
+    scale: var(--kf-breath-scale, 1.032);
+    filter: brightness(1.32) saturate(1.22) drop-shadow(0 0 10px rgba(246, 211, 136, 0.62));
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: brightness(1) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.62));
+  }
+}
+
+@keyframes kfEdgeBreath {
+  0% {
+    opacity: 0;
+    scale: 1;
+  }
+  36% {
+    opacity: 1;
+    scale: 1.003;
   }
   100% {
     opacity: 0;
-    transform: scale(1.14) rotate(0deg);
+    scale: 1;
   }
 }
 
-@keyframes kfCornerGlow {
+@keyframes kfEdgeShimmer {
   0% {
+    opacity: 0;
+    background-position: 0% 0%;
+  }
+  35% {
     opacity: 1;
-    transform: scale(1.06);
   }
   100% {
-    opacity: 0.9;
-    transform: scale(1);
+    opacity: 0;
+    background-position: 100% 100%;
   }
 }
-
-/* Keep corner transforms intact when animating */
-.kf-corner.tr { --corner-flip: scaleX(-1); }
-.kf-corner.bl { --corner-flip: scaleY(-1); }
-.kf-corner.br { --corner-flip: scale(-1); }
 
 /* Accessibility: High-Contrast mode */
 .kf-shell.high-contrast {
