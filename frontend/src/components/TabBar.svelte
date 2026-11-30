@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Board } from '../lib/types';
+  import type { Board } from "../lib/types";
 
   interface Props {
     openTabs: string[];
@@ -10,7 +10,6 @@
     onSelectTab: (path: string) => void;
     onCloseTab: (path: string) => void;
     onOpenSwitcher: () => void;
-    onOpenSettings: () => void;
     onQuickCapture: () => void;
   }
 
@@ -23,122 +22,383 @@
     onSelectTab,
     onCloseTab,
     onOpenSwitcher,
-    onOpenSettings,
     onQuickCapture,
   }: Props = $props();
 
-  function tabLabel(path: string): { name: string; prefix: string; activeCount: number } {
+  function tabLabel(path: string): {
+    name: string;
+    prefix: string;
+    activeCount: number;
+  } {
     const b = boards[path];
     if (b) {
-      const activeCount = b.tasks.filter((t) => t.status === 'active').length;
+      const activeCount = b.tasks.filter((t) => t.status === "active").length;
       return { name: b.project.name, prefix: b.project.prefix, activeCount };
     }
-    const parts = path.split('/').filter(Boolean);
-    return { name: parts[parts.length - 1] ?? path, prefix: 'KF', activeCount: 0 };
+    const parts = path.split("/").filter(Boolean);
+    return {
+      name: parts[parts.length - 1] ?? path,
+      prefix: "KF",
+      activeCount: 0,
+    };
   }
 
   function shortcutHint(idx: number, total: number): string {
     if (idx < 8) return `⌘${idx + 1}`;
-    if (idx === total - 1) return '⌘9';
-    return '';
+    if (idx === total - 1) return "⌘9";
+    return "";
   }
 </script>
 
 <header class="kf-header" style="--wails-draggable: drag">
-  <button
-    type="button"
-    class="kf-brand"
-    class:home-active={homeActive}
-    style="--wails-draggable: no-drag"
-    aria-pressed={homeActive}
-    title="Home Menu — Project Overview (⌘0 / ⌘⇧H)"
-    onclick={onToggleHome}
-  >
-    <svg class="brand-crest" viewBox="0 0 128 128" aria-hidden="true">
+  <!-- Top-Left Unified Art Nouveau Botanical Spandrel + Kingfisher Crest (Home) -->
+  <div class="kf-corner-cartouche tl" class:home-active={homeActive}>
+    <svg class="corner-spandrel" viewBox="0 0 112 96" aria-hidden="true">
       <defs>
-        <radialGradient id="kfBrandBg" cx="42%" cy="34%" r="70%">
-          <stop offset="0%" stop-color="#17515c" />
-          <stop offset="56%" stop-color="#0b262e" />
-          <stop offset="100%" stop-color="#051115" />
+        <radialGradient id="kfSpandrelFanTL" cx="14%" cy="14%" r="86%">
+          <stop offset="0%" stop-color="rgba(16, 48, 54, 0.72)" />
+          <stop offset="48%" stop-color="rgba(150, 38, 48, 0.24)" />
+          <stop offset="100%" stop-color="rgba(7, 20, 24, 0)" />
         </radialGradient>
-        <radialGradient id="kfBrandAura" cx="56%" cy="48%" r="48%">
-          <stop offset="0%" stop-color="#f6d388" stop-opacity="0.32" />
-          <stop offset="48%" stop-color="#b84a24" stop-opacity="0.16" />
-          <stop offset="100%" stop-color="#962630" stop-opacity="0" />
-        </radialGradient>
-        <linearGradient id="kfBrandGold" x1="12%" y1="0%" x2="88%" y2="100%">
+        <linearGradient
+          id="kfSpandrelGoldTL"
+          x1="0%"
+          y1="0%"
+          x2="100%"
+          y2="100%"
+        >
           <stop offset="0%" stop-color="#fff0c2" />
-          <stop offset="42%" stop-color="#e2ab50" />
-          <stop offset="100%" stop-color="#8c6122" />
+          <stop offset="48%" stop-color="#e2ab50" />
+          <stop offset="100%" stop-color="#b88435" />
         </linearGradient>
-        <linearGradient id="kfBrandCerulean" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#8cf8ff" />
-          <stop offset="45%" stop-color="#22bfd0" />
-          <stop offset="100%" stop-color="#0b5c6b" />
-        </linearGradient>
-        <linearGradient id="kfBrandTealMid" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#46d9ec" />
-          <stop offset="55%" stop-color="#148698" />
-          <stop offset="100%" stop-color="#083c48" />
-        </linearGradient>
-        <linearGradient id="kfBrandTealDeep" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#1b8c9e" />
-          <stop offset="65%" stop-color="#0c4f5c" />
-          <stop offset="100%" stop-color="#06252e" />
-        </linearGradient>
-        <linearGradient id="kfBrandCopper" x1="15%" y1="0%" x2="80%" y2="100%">
-          <stop offset="0%" stop-color="#ffd084" />
-          <stop offset="42%" stop-color="#eb733a" />
-          <stop offset="100%" stop-color="#9e381d" />
-        </linearGradient>
-        <linearGradient id="kfBrandBeakTop" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#355563" />
-          <stop offset="100%" stop-color="#0f232b" />
-        </linearGradient>
-        <linearGradient id="kfBrandBeakBot" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#16303b" />
-          <stop offset="100%" stop-color="#071318" />
-        </linearGradient>
-        <clipPath id="kfBrandClip">
-          <circle cx="64" cy="64" r="53" />
-        </clipPath>
       </defs>
-      <circle cx="64" cy="64" r="56.5" fill="url(#kfBrandBg)" stroke="url(#kfBrandGold)" stroke-width="4" />
-      <circle cx="64" cy="64" r="51" fill="none" stroke="#f6d388" stroke-width="1" opacity="0.45" />
-      <g clip-path="url(#kfBrandClip)">
-        <circle cx="66" cy="58" r="49" fill="url(#kfBrandAura)" />
-        <circle cx="68" cy="48" r="23.5" fill="none" stroke="#f6d388" stroke-width="1.3" opacity="0.46" />
-        <path d="M14 96 C32 88, 50 92, 67 98 C84 103, 99 100, 114 92" fill="none" stroke="#46d9ec" stroke-width="2" stroke-linecap="round" opacity="0.5" />
-        <path d="M42 74 L23 92 C29 93, 36 91, 42 87 L52 78 Z" fill="url(#kfBrandTealDeep)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
-        <path d="M58 47 C68 49, 76 56, 76 67 C76 79, 64 88, 49 87 C42 86, 38 82, 40 75 C45 67, 51 56, 58 47 Z" fill="url(#kfBrandCopper)" stroke="#f6d388" stroke-width="1.7" stroke-linejoin="round" />
-        <path d="M57 52 C43 56, 30 65, 19 79 C30 80, 43 76, 55 68 C60 64, 61 57, 57 52 Z" fill="url(#kfBrandTealDeep)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
-        <path d="M62 46 C49 44, 34 49, 19 64 C30 65, 43 62, 54 57 C59 54, 62 50, 62 46 Z" fill="url(#kfBrandTealMid)" stroke="#f6d388" stroke-width="1.7" stroke-linejoin="round" />
-        <path d="M61 45 C50 41, 38 43, 27 52.5 C37 52, 47 51, 56 49 Z" fill="url(#kfBrandCerulean)" stroke="#f6d388" stroke-width="1.4" stroke-linejoin="round" />
-        <path d="M77 37 L110 42.5 L77 43 Z" fill="url(#kfBrandBeakTop)" stroke="#f6d388" stroke-width="1.5" stroke-linejoin="round" />
-        <path d="M77 43 L109.5 42.5 L76 46.8 Z" fill="url(#kfBrandBeakBot)" stroke="#f6d388" stroke-width="1.4" stroke-linejoin="round" />
-        <path d="M42 43.5 C48 31.5, 60 26.5, 71.5 30.5 C77.5 32.5, 80.5 36.5, 79.5 43 C75.5 48, 66.5 51, 57 50 C50 49, 45 47, 42 43.5 Z" fill="url(#kfBrandCerulean)" stroke="#f6d388" stroke-width="1.7" stroke-linejoin="round" />
-        <path d="M59 43 C62.5 41.2, 66.5 42, 67 44.5 C64 45.5, 60 45, 59 43 Z" fill="#e86f38" />
-        <path d="M58.5 46 C63.5 43.5, 69.5 43.5, 75.5 45 C72.5 50, 65.5 53, 58.5 51.5 C55.5 50.5, 56 48, 58.5 46 Z" fill="#f8f1e2" stroke="#dca248" stroke-width="1" />
-        <circle cx="71" cy="38.4" r="3.2" fill="#061216" stroke="#f6d388" stroke-width="1.1" />
-        <circle cx="72" cy="37.5" r="1.1" fill="#fffdf7" />
-      </g>
-      <circle cx="64" cy="7.5" r="2.8" fill="#46d9ec" stroke="#f6d388" stroke-width="1.2" />
+      <!-- Stained-glass corner spandrel pocket -->
+      <path
+        class="spandrel-glass"
+        d="M2 2 L106 2 C64 6, 46 20, 42 40 C20 46, 6 64, 2 92 Z"
+        fill="url(#kfSpandrelFanTL)"
+      />
+      <!-- Outer sweeping gilded whiplash arch -->
+      <path
+        class="spandrel-arch"
+        d="M2 92 C2 24, 22 2, 108 2"
+        fill="none"
+        stroke="url(#kfSpandrelGoldTL)"
+        stroke-width="2.1"
+        stroke-linecap="round"
+      />
+      <!-- Secondary crimson leaded-glass fillet -->
+      <path
+        d="M8 80 C8 30, 28 8, 94 8"
+        fill="none"
+        stroke="rgba(150, 38, 48, 0.78)"
+        stroke-width="1.35"
+        stroke-linecap="round"
+      />
+      <!-- Cerulean whiplash tendril embracing the medallion socket -->
+      <path
+        class="spandrel-tendril"
+        d="M10 66 C18 58, 22 50, 22 39 C22 26, 31 17, 45 17 C58 17, 69 13, 86 6"
+        fill="none"
+        stroke="rgba(70, 217, 236, 0.72)"
+        stroke-width="1.2"
+        stroke-linecap="round"
+      />
+      <!-- Botanical laurel leaves flanking the medallion -->
+      <path
+        d="M70 12 C80 6, 91 6, 98 10 C89 15, 78 16, 70 12 Z"
+        fill="rgba(220, 162, 72, 0.3)"
+        stroke="#f6d388"
+        stroke-width="0.9"
+      />
+      <path
+        d="M12 64 C6 73, 6 83, 10 90 C15 82, 16 72, 12 64 Z"
+        fill="rgba(220, 162, 72, 0.3)"
+        stroke="#f6d388"
+        stroke-width="0.9"
+      />
+      <!-- Corner crimson lotus & cerulean cabochon jewel -->
+      <path
+        d="M6 6 C18 6, 24 14, 19 19 C14 24, 6 18, 6 6 Z"
+        fill="rgba(150, 38, 48, 0.54)"
+        stroke="#f6d388"
+        stroke-width="1"
+      />
+      <circle
+        class="spandrel-jewel"
+        cx="12.5"
+        cy="12.5"
+        r="3"
+        fill="#46d9ec"
+        stroke="#f6d388"
+        stroke-width="0.95"
+      />
+      <!-- Gilded bead finials -->
+      <circle cx="101" cy="7" r="1.8" fill="#f6d388" />
+      <circle cx="7" cy="87" r="1.8" fill="#f6d388" />
+      <circle cx="78" cy="18" r="1.4" fill="rgba(70, 217, 236, 0.85)" />
+      <!-- Medallion socket outer filigree halo -->
+      <circle
+        class="socket-halo"
+        cx="44"
+        cy="39"
+        r="28.5"
+        fill="none"
+        stroke="rgba(246, 211, 136, 0.42)"
+        stroke-width="1"
+        stroke-dasharray="3.5 3"
+      />
     </svg>
-    <div class="brand-wordmark">
-      <span class="brand-name">KINGFISHER</span>
-      <span class="brand-flourish" aria-hidden="true">❧ {homeActive ? 'HOME' : '✦'} ☙</span>
-    </div>
-  </button>
 
-  <nav class="kf-tabs kf-scroll" aria-label="Project tabs" style="--wails-draggable: no-drag">
+    <button
+      type="button"
+      class="corner-medallion-btn brand-medallion-btn"
+      class:home-active={homeActive}
+      style="--wails-draggable: no-drag"
+      aria-pressed={homeActive}
+      title="Home Menu — Project Overview (⌘0 / ⌘⇧H)"
+      onclick={onToggleHome}
+    >
+      <svg
+        class="corner-medallion-svg"
+        viewBox="0 0 128 128"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="kfBrandBg" cx="42%" cy="34%" r="70%">
+            <stop offset="0%" stop-color="#17515c" />
+            <stop offset="56%" stop-color="#0b262e" />
+            <stop offset="100%" stop-color="#051115" />
+          </radialGradient>
+          <radialGradient id="kfBrandAura" cx="56%" cy="48%" r="48%">
+            <stop offset="0%" stop-color="#f6d388" stop-opacity="0.32" />
+            <stop offset="48%" stop-color="#b84a24" stop-opacity="0.16" />
+            <stop offset="100%" stop-color="#962630" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="kfBrandGold" x1="12%" y1="0%" x2="88%" y2="100%">
+            <stop offset="0%" stop-color="#fff0c2" />
+            <stop offset="42%" stop-color="#e2ab50" />
+            <stop offset="100%" stop-color="#8c6122" />
+          </linearGradient>
+          <linearGradient
+            id="kfBrandCerulean"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="100%"
+          >
+            <stop offset="0%" stop-color="#8cf8ff" />
+            <stop offset="45%" stop-color="#22bfd0" />
+            <stop offset="100%" stop-color="#0b5c6b" />
+          </linearGradient>
+          <linearGradient
+            id="kfBrandTealMid"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="100%"
+          >
+            <stop offset="0%" stop-color="#46d9ec" />
+            <stop offset="55%" stop-color="#148698" />
+            <stop offset="100%" stop-color="#083c48" />
+          </linearGradient>
+          <linearGradient
+            id="kfBrandTealDeep"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="100%"
+          >
+            <stop offset="0%" stop-color="#1b8c9e" />
+            <stop offset="65%" stop-color="#0c4f5c" />
+            <stop offset="100%" stop-color="#06252e" />
+          </linearGradient>
+          <linearGradient
+            id="kfBrandCopper"
+            x1="15%"
+            y1="0%"
+            x2="80%"
+            y2="100%"
+          >
+            <stop offset="0%" stop-color="#ffd084" />
+            <stop offset="42%" stop-color="#eb733a" />
+            <stop offset="100%" stop-color="#9e381d" />
+          </linearGradient>
+          <linearGradient
+            id="kfBrandBeakTop"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="100%"
+          >
+            <stop offset="0%" stop-color="#355563" />
+            <stop offset="100%" stop-color="#0f232b" />
+          </linearGradient>
+          <linearGradient
+            id="kfBrandBeakBot"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="100%"
+          >
+            <stop offset="0%" stop-color="#16303b" />
+            <stop offset="100%" stop-color="#071318" />
+          </linearGradient>
+          <clipPath id="kfBrandClip">
+            <circle cx="64" cy="64" r="53" />
+          </clipPath>
+        </defs>
+        <circle
+          cx="64"
+          cy="64"
+          r="56.5"
+          fill="url(#kfBrandBg)"
+          stroke="url(#kfBrandGold)"
+          stroke-width="4"
+        />
+        <circle
+          cx="64"
+          cy="64"
+          r="51"
+          fill="none"
+          stroke="#f6d388"
+          stroke-width="1"
+          opacity="0.45"
+        />
+        <g clip-path="url(#kfBrandClip)">
+          <circle cx="66" cy="58" r="49" fill="url(#kfBrandAura)" />
+          <circle
+            cx="68"
+            cy="48"
+            r="23.5"
+            fill="none"
+            stroke="#f6d388"
+            stroke-width="1.3"
+            opacity="0.46"
+          />
+          <path
+            d="M14 96 C32 88, 50 92, 67 98 C84 103, 99 100, 114 92"
+            fill="none"
+            stroke="#46d9ec"
+            stroke-width="2"
+            stroke-linecap="round"
+            opacity="0.5"
+          />
+          <path
+            d="M42 74 L23 92 C29 93, 36 91, 42 87 L52 78 Z"
+            fill="url(#kfBrandTealDeep)"
+            stroke="#f6d388"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M58 47 C68 49, 76 56, 76 67 C76 79, 64 88, 49 87 C42 86, 38 82, 40 75 C45 67, 51 56, 58 47 Z"
+            fill="url(#kfBrandCopper)"
+            stroke="#f6d388"
+            stroke-width="1.7"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M57 52 C43 56, 30 65, 19 79 C30 80, 43 76, 55 68 C60 64, 61 57, 57 52 Z"
+            fill="url(#kfBrandTealDeep)"
+            stroke="#f6d388"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M62 46 C49 44, 34 49, 19 64 C30 65, 43 62, 54 57 C59 54, 62 50, 62 46 Z"
+            fill="url(#kfBrandTealMid)"
+            stroke="#f6d388"
+            stroke-width="1.7"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M61 45 C50 41, 38 43, 27 52.5 C37 52, 47 51, 56 49 Z"
+            fill="url(#kfBrandCerulean)"
+            stroke="#f6d388"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M77 37 L110 42.5 L77 43 Z"
+            fill="url(#kfBrandBeakTop)"
+            stroke="#f6d388"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M77 43 L109.5 42.5 L76 46.8 Z"
+            fill="url(#kfBrandBeakBot)"
+            stroke="#f6d388"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M42 43.5 C48 31.5, 60 26.5, 71.5 30.5 C77.5 32.5, 80.5 36.5, 79.5 43 C75.5 48, 66.5 51, 57 50 C50 49, 45 47, 42 43.5 Z"
+            fill="url(#kfBrandCerulean)"
+            stroke="#f6d388"
+            stroke-width="1.7"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M59 43 C62.5 41.2, 66.5 42, 67 44.5 C64 45.5, 60 45, 59 43 Z"
+            fill="#e86f38"
+          />
+          <path
+            d="M58.5 46 C63.5 43.5, 69.5 43.5, 75.5 45 C72.5 50, 65.5 53, 58.5 51.5 C55.5 50.5, 56 48, 58.5 46 Z"
+            fill="#f8f1e2"
+            stroke="#dca248"
+            stroke-width="1"
+          />
+          <circle
+            cx="71"
+            cy="38.4"
+            r="3.2"
+            fill="#061216"
+            stroke="#f6d388"
+            stroke-width="1.1"
+          />
+          <circle cx="72" cy="37.5" r="1.1" fill="#fffdf7" />
+        </g>
+        <circle
+          cx="64"
+          cy="7.5"
+          r="2.8"
+          fill="#46d9ec"
+          stroke="#f6d388"
+          stroke-width="1.2"
+        />
+      </svg>
+      <span class="corner-ribbon">
+        <span>{homeActive ? "HOME" : "KINGFISHER"}</span>
+        <span class="visually-hidden"> — Toggle Home Menu</span>
+      </span>
+    </button>
+  </div>
+
+  <nav
+    class="kf-tabs kf-scroll"
+    aria-label="Project tabs"
+    style="--wails-draggable: no-drag"
+  >
     {#each openTabs as path, i (path)}
       {@const info = tabLabel(path)}
       {@const isActive = !homeActive && path === activeTab}
       {@const hint = shortcutHint(i, openTabs.length)}
       <div class="kf-tab" class:active={isActive}>
         {#if isActive}
-          <svg class="tab-crown" viewBox="0 0 120 8" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M4 7 Q 60 -2, 116 7" fill="none" stroke="#f6d388" stroke-width="1.3" />
+          <svg
+            class="tab-crown"
+            viewBox="0 0 120 8"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M4 7 Q 60 -2, 116 7"
+              fill="none"
+              stroke="#f6d388"
+              stroke-width="1.3"
+            />
             <circle cx="60" cy="2.5" r="2" fill="#46d9ec" />
           </svg>
         {/if}
@@ -151,7 +411,9 @@
           <span class="tab-prefix">{info.prefix}</span>
           <span class="tab-title">{info.name}</span>
           {#if info.activeCount > 0}
-            <span class="tab-flight" title="{info.activeCount} in flight">❧ {info.activeCount}</span>
+            <span class="tab-flight" title="{info.activeCount} in flight"
+              >❧ {info.activeCount}</span
+            >
           {/if}
           {#if hint}
             <span class="tab-hint">{hint}</span>
@@ -179,25 +441,274 @@
     </button>
   </nav>
 
-  <div class="kf-actions" style="--wails-draggable: no-drag">
-    <button
-      type="button"
-      class="kf-btn settings-btn"
-      onclick={onOpenSettings}
-      title="Settings &amp; Accessibility (⌘,)"
-      aria-label="Open settings"
-    >
-      ⚙
-    </button>
+  <!-- Top-Right Mirrored Art Nouveau Botanical Spandrel + Celestial Capture Medallion -->
+  <div class="kf-corner-cartouche tr">
+    <svg class="corner-spandrel" viewBox="0 0 112 96" aria-hidden="true">
+      <defs>
+        <radialGradient id="kfSpandrelFanTR" cx="14%" cy="14%" r="86%">
+          <stop offset="0%" stop-color="rgba(16, 48, 54, 0.72)" />
+          <stop offset="48%" stop-color="rgba(150, 38, 48, 0.24)" />
+          <stop offset="100%" stop-color="rgba(7, 20, 24, 0)" />
+        </radialGradient>
+        <linearGradient
+          id="kfSpandrelGoldTR"
+          x1="0%"
+          y1="0%"
+          x2="100%"
+          y2="100%"
+        >
+          <stop offset="0%" stop-color="#fff0c2" />
+          <stop offset="48%" stop-color="#e2ab50" />
+          <stop offset="100%" stop-color="#b88435" />
+        </linearGradient>
+      </defs>
+      <g transform="translate(112 0) scale(-1 1)">
+        <path
+          class="spandrel-glass"
+          d="M2 2 L106 2 C64 6, 46 20, 42 40 C20 46, 6 64, 2 92 Z"
+          fill="url(#kfSpandrelFanTR)"
+        />
+        <path
+          class="spandrel-arch"
+          d="M2 92 C2 24, 22 2, 108 2"
+          fill="none"
+          stroke="url(#kfSpandrelGoldTR)"
+          stroke-width="2.1"
+          stroke-linecap="round"
+        />
+        <path
+          d="M8 80 C8 30, 28 8, 94 8"
+          fill="none"
+          stroke="rgba(150, 38, 48, 0.78)"
+          stroke-width="1.35"
+          stroke-linecap="round"
+        />
+        <path
+          class="spandrel-tendril"
+          d="M10 66 C18 58, 22 50, 22 39 C22 26, 31 17, 45 17 C58 17, 69 13, 86 6"
+          fill="none"
+          stroke="rgba(70, 217, 236, 0.72)"
+          stroke-width="1.2"
+          stroke-linecap="round"
+        />
+        <path
+          d="M70 12 C80 6, 91 6, 98 10 C89 15, 78 16, 70 12 Z"
+          fill="rgba(220, 162, 72, 0.3)"
+          stroke="#f6d388"
+          stroke-width="0.9"
+        />
+        <path
+          d="M12 64 C6 73, 6 83, 10 90 C15 82, 16 72, 12 64 Z"
+          fill="rgba(220, 162, 72, 0.3)"
+          stroke="#f6d388"
+          stroke-width="0.9"
+        />
+        <path
+          d="M6 6 C18 6, 24 14, 19 19 C14 24, 6 18, 6 6 Z"
+          fill="rgba(150, 38, 48, 0.54)"
+          stroke="#f6d388"
+          stroke-width="1"
+        />
+        <circle
+          class="spandrel-jewel"
+          cx="12.5"
+          cy="12.5"
+          r="3"
+          fill="#46d9ec"
+          stroke="#f6d388"
+          stroke-width="0.95"
+        />
+        <circle cx="101" cy="7" r="1.8" fill="#f6d388" />
+        <circle cx="7" cy="87" r="1.8" fill="#f6d388" />
+        <circle cx="78" cy="18" r="1.4" fill="rgba(70, 217, 236, 0.85)" />
+        <circle
+          class="socket-halo"
+          cx="44"
+          cy="39"
+          r="28.5"
+          fill="none"
+          stroke="rgba(246, 211, 136, 0.42)"
+          stroke-width="1"
+          stroke-dasharray="3.5 3"
+        />
+      </g>
+    </svg>
 
     <button
       type="button"
-      class="kf-btn kf-btn-primary capture-btn"
-      onclick={onQuickCapture}
+      class="corner-medallion-btn capture-medallion-btn"
+      style="--wails-draggable: no-drag"
       title="Project-Agnostic Capture (⌘N)"
+      onclick={onQuickCapture}
     >
-      <span>✦ Capture</span>
-      <span class="kf-kbd">⌘N</span>
+      <svg
+        class="corner-medallion-svg"
+        viewBox="0 0 128 128"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="kfCapBg" cx="50%" cy="42%" r="68%">
+            <stop offset="0%" stop-color="#195c68" />
+            <stop offset="56%" stop-color="#0b2830" />
+            <stop offset="100%" stop-color="#051115" />
+          </radialGradient>
+          <radialGradient id="kfCapAura" cx="50%" cy="50%" r="48%">
+            <stop offset="0%" stop-color="#46d9ec" stop-opacity="0.38" />
+            <stop offset="48%" stop-color="#f6d388" stop-opacity="0.18" />
+            <stop offset="100%" stop-color="#962630" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="kfCapGold" x1="12%" y1="0%" x2="88%" y2="100%">
+            <stop offset="0%" stop-color="#fff0c2" />
+            <stop offset="42%" stop-color="#e2ab50" />
+            <stop offset="100%" stop-color="#8c6122" />
+          </linearGradient>
+          <linearGradient
+            id="kfCapCerulean"
+            x1="10%"
+            y1="0%"
+            x2="90%"
+            y2="100%"
+          >
+            <stop offset="0%" stop-color="#bdfaff" />
+            <stop offset="45%" stop-color="#46d9ec" />
+            <stop offset="100%" stop-color="#148698" />
+          </linearGradient>
+          <linearGradient id="kfCapCopper" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stop-color="#ffd084" />
+            <stop offset="50%" stop-color="#eb733a" />
+            <stop offset="100%" stop-color="#9e381d" />
+          </linearGradient>
+          <clipPath id="kfCapClip">
+            <circle cx="64" cy="64" r="53" />
+          </clipPath>
+        </defs>
+        <circle
+          cx="64"
+          cy="64"
+          r="56.5"
+          fill="url(#kfCapBg)"
+          stroke="url(#kfCapGold)"
+          stroke-width="4"
+        />
+        <circle
+          cx="64"
+          cy="64"
+          r="51"
+          fill="none"
+          stroke="#f6d388"
+          stroke-width="1"
+          opacity="0.48"
+        />
+        <g clip-path="url(#kfCapClip)">
+          <circle cx="64" cy="64" r="50" fill="url(#kfCapAura)" />
+          <!-- Mucha zodiacal orbital rings -->
+          <circle
+            cx="64"
+            cy="64"
+            r="39"
+            fill="none"
+            stroke="#f6d388"
+            stroke-width="1.2"
+            stroke-dasharray="4 5"
+            opacity="0.58"
+          />
+          <circle
+            cx="64"
+            cy="64"
+            r="26"
+            fill="none"
+            stroke="#46d9ec"
+            stroke-width="1.1"
+            opacity="0.46"
+          />
+          <!-- Subtle river-ripple arc echoing the Kingfisher crest -->
+          <path
+            d="M16 95 C34 89, 50 93, 64 97 C78 101, 94 98, 112 91"
+            fill="none"
+            stroke="#46d9ec"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            opacity="0.45"
+          />
+          <!-- Diagonal copper-gold Art Nouveau lotus petals -->
+          <g class="capture-petals">
+            <path
+              d="M64 64 L40 40 C48 42, 56 49, 64 64 Z"
+              fill="url(#kfCapCopper)"
+              stroke="#f6d388"
+              stroke-width="1.2"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M64 64 L88 40 C86 48, 79 56, 64 64 Z"
+              fill="url(#kfCapCopper)"
+              stroke="#f6d388"
+              stroke-width="1.2"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M64 64 L88 88 C80 86, 72 79, 64 64 Z"
+              fill="url(#kfCapCopper)"
+              stroke="#f6d388"
+              stroke-width="1.2"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M64 64 L40 88 C42 80, 49 72, 64 64 Z"
+              fill="url(#kfCapCopper)"
+              stroke="#f6d388"
+              stroke-width="1.2"
+              stroke-linejoin="round"
+            />
+          </g>
+          <!-- Primary 4-point cerulean stained-glass Capture starburst -->
+          <g class="capture-starburst">
+            <path
+              d="M64 22 C67 45, 73 57, 106 64 C73 71, 67 83, 64 106 C61 83, 55 71, 22 64 C55 57, 61 45, 64 22 Z"
+              fill="url(#kfCapCerulean)"
+              stroke="#f6d388"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <!-- Inner golden faceted compass cross -->
+            <path
+              d="M64 38 L70 58 L90 64 L70 70 L64 90 L58 70 L38 64 L58 58 Z"
+              fill="rgba(12, 34, 38, 0.72)"
+              stroke="#fff0c2"
+              stroke-width="1.4"
+              stroke-linejoin="round"
+            />
+            <!-- Luminous pearl-gold spark core -->
+            <circle
+              cx="64"
+              cy="64"
+              r="7.2"
+              fill="#fff4d4"
+              stroke="#e2ab50"
+              stroke-width="1.6"
+            />
+            <circle cx="64" cy="64" r="3.2" fill="#46d9ec" />
+          </g>
+          <!-- Cardinal orbital jewels -->
+          <circle cx="64" cy="25" r="2.2" fill="#fff0c2" />
+          <circle cx="103" cy="64" r="2.2" fill="#fff0c2" />
+          <circle cx="64" cy="103" r="2.2" fill="#fff0c2" />
+          <circle cx="25" cy="64" r="2.2" fill="#fff0c2" />
+        </g>
+        <circle
+          cx="64"
+          cy="7.5"
+          r="2.8"
+          fill="#46d9ec"
+          stroke="#f6d388"
+          stroke-width="1.2"
+        />
+      </svg>
+      <span class="corner-ribbon capture-ribbon">
+        <span>CAPTURE</span>
+        <span class="ribbon-kbd" aria-hidden="true">⌘N</span>
+        <span class="visually-hidden"> new task</span>
+      </span>
     </button>
   </div>
 </header>
@@ -229,8 +740,20 @@
       stroke-width="1"
     />
     <!-- Center lotus & kingfisher jewel medallion -->
-    <path d="M582 11 Q 600 1, 618 11 Q 600 21, 582 11 Z" fill="rgba(14, 48, 52, 0.9)" stroke="#f6d388" stroke-width="1.2" />
-    <circle cx="600" cy="11" r="3.4" fill="#46d9ec" stroke="#f6d388" stroke-width="0.9" />
+    <path
+      d="M582 11 Q 600 1, 618 11 Q 600 21, 582 11 Z"
+      fill="rgba(14, 48, 52, 0.9)"
+      stroke="#f6d388"
+      stroke-width="1.2"
+    />
+    <circle
+      cx="600"
+      cy="11"
+      r="3.4"
+      fill="#46d9ec"
+      stroke="#f6d388"
+      stroke-width="0.9"
+    />
     <circle cx="566" cy="11" r="1.8" fill="#f6d388" />
     <circle cx="634" cy="11" r="1.8" fill="#f6d388" />
     <circle cx="300" cy="11" r="1.6" fill="rgba(246, 211, 136, 0.7)" />
@@ -240,11 +763,12 @@
 
 <style>
   .kf-header {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 16px 6px 80px; /* Clears native macOS TitleBarHiddenInset traffic lights */
-    min-height: 58px;
+    gap: 10px;
+    padding: 12px 94px 6px 94px; /* Symmetrically framed between the twin corner medallions */
+    min-height: 60px;
     background: linear-gradient(
       180deg,
       rgba(12, 34, 35, calc(var(--kf-opacity) * 0.85)) 0%,
@@ -252,66 +776,197 @@
     );
   }
 
-  .kf-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 10px 4px 6px;
-    flex-shrink: 0;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 999px;
-    cursor: pointer;
-    color: inherit;
-    transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+  /* Twin Mirrored Top-Corner Art Nouveau Cartouches */
+  .kf-corner-cartouche {
+    position: absolute;
+    top: 2px;
+    width: 112px;
+    height: 96px;
+    z-index: 25;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.62));
   }
 
-  .kf-brand:hover {
-    border-color: rgba(246, 211, 136, 0.52);
-    background: rgba(220, 162, 72, 0.12);
-    box-shadow: 0 0 12px rgba(220, 162, 72, 0.18);
+  .kf-corner-cartouche.tl {
+    left: 2px;
   }
 
-  .kf-brand.home-active {
-    border-color: var(--kf-cerulean);
-    background: linear-gradient(135deg, rgba(30, 168, 184, 0.26), rgba(11, 34, 37, 0.56));
-    box-shadow:
-      0 0 16px rgba(70, 217, 236, 0.28),
-      inset 0 1px 0 rgba(246, 211, 136, 0.42);
+  .kf-corner-cartouche.tr {
+    right: 2px;
   }
 
-  .kf-brand:focus-visible {
-    outline: 2.5px solid var(--kf-cerulean);
-    outline-offset: 2px;
+  .corner-spandrel {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    transition: filter 180ms ease;
   }
 
-  .brand-crest {
-    width: 32px;
-    height: 32px;
-    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+  .corner-spandrel .socket-halo {
+    transition:
+      stroke 180ms ease,
+      opacity 180ms ease;
   }
 
-  .brand-wordmark {
+  .kf-corner-cartouche:has(.corner-medallion-btn:hover) .corner-spandrel,
+  .kf-corner-cartouche.home-active .corner-spandrel {
+    filter: drop-shadow(0 0 8px rgba(70, 217, 236, 0.32));
+  }
+
+  .kf-corner-cartouche:has(.corner-medallion-btn:hover) .socket-halo,
+  .kf-corner-cartouche.home-active .socket-halo {
+    stroke: rgba(70, 217, 236, 0.88);
+  }
+
+  /* Interactive medallion button nestled directly inside the corner spandrel */
+  .corner-medallion-btn {
+    position: absolute;
+    top: 14px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    line-height: 1;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    color: inherit;
+    pointer-events: auto;
+    min-width: 50px;
+    min-height: 50px;
+    transition:
+      transform 160ms ease,
+      filter 180ms ease;
   }
 
-  .brand-name {
+  .kf-corner-cartouche.tl .corner-medallion-btn {
+    left: 44px;
+    transform: translateX(-50%);
+  }
+
+  .kf-corner-cartouche.tr .corner-medallion-btn {
+    right: 44px;
+    transform: translateX(50%);
+  }
+
+  .corner-medallion-svg {
+    width: 50px;
+    height: 50px;
+    display: block;
+    filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.65));
+    transition:
+      transform 180ms ease,
+      filter 180ms ease;
+  }
+
+  .corner-medallion-btn:hover .corner-medallion-svg {
+    transform: scale(1.05);
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72))
+      drop-shadow(0 0 12px rgba(246, 211, 136, 0.42));
+  }
+
+  .capture-medallion-btn:hover .corner-medallion-svg {
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72))
+      drop-shadow(0 0 14px rgba(70, 217, 236, 0.56));
+  }
+
+  .brand-medallion-btn.home-active .corner-medallion-svg {
+    filter: drop-shadow(0 3px 9px rgba(0, 0, 0, 0.7))
+      drop-shadow(0 0 14px rgba(70, 217, 236, 0.58));
+  }
+
+  .kf-corner-cartouche.tl .corner-medallion-btn:active {
+    transform: translateX(-50%) scale(0.96);
+  }
+
+  .kf-corner-cartouche.tr .corner-medallion-btn:active {
+    transform: translateX(50%) scale(0.96);
+  }
+
+  .corner-medallion-btn:focus-visible {
+    outline: 2.5px solid var(--kf-cerulean);
+    outline-offset: 3px;
+  }
+
+  /* Subtle Art Nouveau starburst bloom on Capture hover */
+  .capture-starburst {
+    transform-origin: 64px 64px;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .capture-medallion-btn:hover .capture-starburst {
+    transform: rotate(22.5deg) scale(1.06);
+  }
+
+  /* Sculpted gilded Art Nouveau scroll nameplate tucked into the medallion's lower rim */
+  .corner-ribbon {
+    position: relative;
+    z-index: 2;
+    margin-top: -7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(246, 211, 136, 0.78);
+    background: linear-gradient(
+      180deg,
+      rgba(16, 44, 48, 0.94) 0%,
+      rgba(7, 20, 24, 0.96) 100%
+    );
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.65),
+      inset 0 1px 0 rgba(246, 211, 136, 0.32);
     font-family: var(--font-display);
-    font-size: 13.5px;
-    letter-spacing: 0.22em;
-    color: var(--kf-ochre);
+    font-size: 8.5px;
     font-weight: 600;
+    letter-spacing: 0.14em;
+    line-height: 1.1;
+    color: var(--kf-ochre);
+    white-space: nowrap;
+    transition:
+      border-color 160ms ease,
+      background 160ms ease,
+      color 160ms ease,
+      box-shadow 160ms ease;
   }
 
-  .brand-flourish {
-    font-size: 8.5px;
-    letter-spacing: 0.25em;
-    color: var(--kf-cerulean);
-    margin-top: 2px;
-    opacity: 0.85;
+  .corner-medallion-btn:hover .corner-ribbon {
+    border-color: var(--kf-ochre);
+    color: #fff6df;
+    box-shadow:
+      0 2px 10px rgba(220, 162, 72, 0.35),
+      inset 0 1px 0 rgba(255, 240, 194, 0.5);
+  }
+
+  .brand-medallion-btn.home-active .corner-ribbon,
+  .capture-medallion-btn:hover .capture-ribbon {
+    border-color: var(--kf-cerulean);
+    background: linear-gradient(
+      135deg,
+      rgba(24, 118, 132, 0.94) 0%,
+      rgba(9, 34, 40, 0.96) 100%
+    );
+    color: #e6fbff;
+    box-shadow:
+      0 0 12px rgba(70, 217, 236, 0.42),
+      inset 0 1px 0 rgba(180, 246, 255, 0.45);
+  }
+
+  .capture-ribbon {
+    border-color: rgba(70, 217, 236, 0.62);
+    color: #c8f6fc;
+  }
+
+  .ribbon-kbd {
+    font-family: var(--font-mono);
+    font-size: 7.5px;
+    letter-spacing: 0;
+    color: var(--kf-ochre);
+    opacity: 0.88;
   }
 
   .kf-tabs {
@@ -336,7 +991,10 @@
       rgba(8, 22, 23, calc(var(--kf-opacity) * 0.72)) 100%
     );
     box-shadow: inset 0 1px 0 rgba(246, 211, 136, 0.16);
-    transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+    transition:
+      border-color 150ms ease,
+      background 150ms ease,
+      box-shadow 150ms ease;
     flex-shrink: 0;
   }
 
@@ -426,7 +1084,9 @@
     padding: 4px 8px 4px 2px;
     cursor: pointer;
     opacity: 0.72;
-    transition: opacity 120ms ease, color 120ms ease;
+    transition:
+      opacity 120ms ease,
+      color 120ms ease;
   }
 
   .tab-close:hover {
@@ -445,32 +1105,15 @@
     line-height: 1;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 140ms ease, border-color 140ms ease;
+    transition:
+      background 140ms ease,
+      border-color 140ms ease;
   }
 
   .tab-add:hover {
     background: rgba(220, 162, 72, 0.24);
     border-style: solid;
     border-color: var(--kf-ochre);
-  }
-
-  .kf-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-
-  .settings-btn {
-    width: 31px;
-    height: 31px;
-    padding: 0;
-    font-size: 15px;
-    color: var(--kf-ochre);
-  }
-
-  .capture-btn {
-    padding: 5px 12px;
   }
 
   .vine-frieze {

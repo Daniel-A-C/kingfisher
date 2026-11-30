@@ -583,22 +583,6 @@
     </g>
   </svg>
 
-  <!-- Top Mucha Laurel & Acanthus Botanical Spandrels -->
-  {#each ['tl', 'tr'] as pos}
-    <svg class="kf-corner {pos}" viewBox="0 0 96 96" aria-hidden="true">
-      <path d="M4 86 C4 26, 26 4, 86 4" fill="none" stroke="rgba(246, 211, 136, 0.88)" stroke-width="2" />
-      <path d="M11 72 C11 32, 32 11, 72 11" fill="none" stroke="rgba(150, 38, 48, 0.72)" stroke-width="1.4" />
-      <!-- Botanical laurel leaves -->
-      <path d="M10 48 C18 36, 28 32, 34 36 C28 44, 18 48, 10 48 Z" fill="rgba(220, 162, 72, 0.28)" stroke="#f6d388" stroke-width="0.9" />
-      <path d="M48 10 C36 18, 32 28, 36 34 C44 28, 48 18, 48 10 Z" fill="rgba(220, 162, 72, 0.28)" stroke="#f6d388" stroke-width="0.9" />
-      <path d="M8 58 C24 52, 32 34, 24 24 C34 32, 52 24, 58 8" fill="none" stroke="rgba(70, 217, 236, 0.68)" stroke-width="1.2" />
-      <path d="M10 10 C24 10, 30 19, 24 24 C19 30, 10 24, 10 10 Z" fill="rgba(150, 38, 48, 0.45)" stroke="#f6d388" stroke-width="1.1" />
-      <circle cx="16" cy="16" r="3.4" fill="#46d9ec" stroke="#f6d388" stroke-width="1" />
-      <circle cx="38" cy="11" r="2" fill="#f6d388" />
-      <circle cx="11" cy="38" r="2" fill="#f6d388" />
-    </svg>
-  {/each}
-
   <!-- Bottom-Left Mucha Sunburst Rosette Roundel (inspired by Zodiac) -->
   <svg class="kf-corner bl" viewBox="0 0 96 96" aria-hidden="true">
     <path d="M4 10 C4 68, 28 92, 86 92" fill="none" stroke="rgba(246, 211, 136, 0.84)" stroke-width="1.8" />
@@ -647,7 +631,6 @@
     onSelectTab={handleSelectTab}
     onCloseTab={handleCloseTab}
     onOpenSwitcher={() => (switcherOpen = true)}
-    onOpenSettings={() => (settingsOpen = true)}
     onQuickCapture={() => {
       captureColumn = 'ready';
       captureOpen = true;
@@ -679,7 +662,6 @@
     {:else}
       <TaskField
         board={activeBoard}
-        projectPath={appState.active_tab}
         parseError={activeError}
         onSelectTask={(t) => (selectedTaskID = t.id)}
         onTogglePin={handleTogglePin}

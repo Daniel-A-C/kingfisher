@@ -3,7 +3,6 @@
 
   interface Props {
     board: Board;
-    projectPath: string;
     parseError?: string;
     onSelectTask: (task: Task) => void;
     onTogglePin: (taskID: string) => void;
@@ -14,7 +13,6 @@
 
   let {
     board,
-    projectPath,
     parseError,
     onSelectTask,
     onTogglePin,
@@ -260,32 +258,20 @@
     {/if}
   </div>
 
-  <!-- Minimal Bottom Bar + Ornate Chronicle Sub-Window Portal -->
+  <!-- Ornate Chronicle Sub-Window Portal -->
   <footer class="field-footer">
-    <span class="footer-path" title={projectPath}>
-      ✦ {projectPath}/.kingfisher.yaml
-    </span>
-
-    <div class="footer-right">
-      <span class="footer-hints">
-        <span class="kf-kbd">⌘0</span> Home
-        <span class="kf-kbd">⌘N</span> Capture
-        <span class="kf-kbd">⌘,</span> Settings
-      </span>
-
-      <button
-        type="button"
-        class="chronicle-portal"
-        class:pulse={portalPulse}
-        onclick={onOpenChronicle}
-        title="Open the Horta Conservatory Chronicle of completed work (⌘L)"
-      >
-        <span class="portal-glyph" aria-hidden="true">❧</span>
-        <span>Chronicle</span>
-        <span class="portal-badge">{doneCount}</span>
-        <span class="kf-kbd">⌘L</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      class="chronicle-portal"
+      class:pulse={portalPulse}
+      onclick={onOpenChronicle}
+      title="Open the Horta Conservatory Chronicle of completed work (⌘L)"
+    >
+      <span class="portal-glyph" aria-hidden="true">❧</span>
+      <span>Chronicle</span>
+      <span class="portal-badge">{doneCount}</span>
+      <span class="kf-kbd">⌘L</span>
+    </button>
   </footer>
 </section>
 
@@ -684,32 +670,9 @@
   .field-footer {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    justify-content: flex-end;
     padding: 4px 6px 0;
-    font-size: 11px;
-    color: var(--kf-ivory-dim);
     flex-shrink: 0;
-  }
-
-  .footer-path {
-    font-family: var(--font-mono);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .footer-right {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-shrink: 0;
-  }
-
-  .footer-hints {
-    display: flex;
-    align-items: center;
-    gap: 7px;
   }
 
   .chronicle-portal {

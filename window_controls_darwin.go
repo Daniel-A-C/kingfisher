@@ -4,8 +4,9 @@ package main
 
 /*
 #cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework Cocoa
+#cgo LDFLAGS: -framework Cocoa -framework QuartzCore
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 
 extern void kfOnWindowSummoned(char *source);
@@ -18,6 +19,33 @@ static BOOL kfReopenObserverInstalled = NO;
 static NSString *kfLastExternalBundleID = nil;
 static CFAbsoluteTime kfLastDeactivateTime = 0;
 
+static const CGFloat kfWindowCornerRadius = 14.0;
+
+static void kfClipWindowToRoundedShell(NSWindow *win) {
+    [win setOpaque:NO];
+    [win setBackgroundColor:[NSColor clearColor]];
+
+    NSView *content = [win contentView];
+    if (content != nil) {
+        [content setWantsLayer:YES];
+        if (content.layer != nil) {
+            content.layer.backgroundColor = [[NSColor clearColor] CGColor];
+            content.layer.cornerRadius = kfWindowCornerRadius;
+            content.layer.masksToBounds = YES;
+        }
+        for (NSView *sub in [content subviews]) {
+            if ([sub isKindOfClass:[NSVisualEffectView class]]) {
+                [sub setWantsLayer:YES];
+                if (sub.layer != nil) {
+                    sub.layer.cornerRadius = kfWindowCornerRadius;
+                    sub.layer.masksToBounds = YES;
+                }
+            }
+        }
+    }
+    [win invalidateShadow];
+}
+
 static void kfApplyWindowBlur(double blur) {
     dispatch_async(dispatch_get_main_queue(), ^{
         double clamped = blur < 0.0 ? 0.0 : (blur > 1.0 ? 1.0 : blur);
@@ -28,8 +56,7 @@ static void kfApplyWindowBlur(double blur) {
         BOOL hasCGSBlur = (defaultConn != NULL && setBlur != NULL);
 
         for (NSWindow *win in [NSApp windows]) {
-            [win setOpaque:NO];
-            [win setBackgroundColor:[NSColor clearColor]];
+            kfClipWindowToRoundedShell(win);
 
             NSView *content = [win contentView];
             for (NSView *sub in [content subviews]) {
@@ -48,6 +75,7 @@ static void kfApplyWindowBlur(double blur) {
             if (hasCGSBlur) {
                 setBlur(defaultConn(), [win windowNumber], radius);
             }
+            [win invalidateShadow];
         }
     });
 }
@@ -80,6 +108,7 @@ static const char *kfDetectSummonSource(void) {
 static void kfHideNativeWindowButtons(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         for (NSWindow *win in [NSApp windows]) {
+            kfClipWindowToRoundedShell(win);
             NSButton *closeBtn = [win standardWindowButton:NSWindowCloseButton];
             NSButton *minBtn   = [win standardWindowButton:NSWindowMiniaturizeButton];
             NSButton *zoomBtn  = [win standardWindowButton:NSWindowZoomButton];

@@ -71,18 +71,20 @@
 </div>
 
 <style>
-  /* Top-left hover sensor region aligned inside the native rounded corner */
+  /* Top-left slim bezel hover sensor aligned inside the native rounded corner
+     so it never intercepts clicks on the Kingfisher corner medallion below */
   .mac-cutout-zone {
     position: absolute;
     top: 0;
     left: 0;
-    width: 82px;
-    height: 36px;
+    width: 76px;
+    height: 14px;
     z-index: 45;
     display: flex;
     align-items: flex-start;
     justify-content: flex-start;
     padding: 0;
+    overflow: visible;
   }
 
   /* Tiny rectangular Art Nouveau stained-glass cutout revealed on hover or focus */
@@ -95,7 +97,7 @@
     width: 74px;
     height: 28px;
     padding: 0 9px 1px 8px;
-    border-radius: 9px 0 11px 0;
+    border-radius: 12px 0 11px 0;
     background:
       radial-gradient(ellipse at 20% 0%, rgba(70, 217, 236, 0.24), transparent 70%),
       linear-gradient(155deg, rgba(16, 46, 48, 0.94) 0%, rgba(7, 21, 22, 0.96) 100%);
@@ -106,6 +108,7 @@
       0 0 12px rgba(220, 162, 72, 0.2),
       inset 0 0 0 1px rgba(246, 211, 136, 0.22);
     opacity: 0;
+    pointer-events: none;
     transform: translate(-4px, -4px) scale(0.94);
     transform-origin: top left;
     transition: opacity 160ms ease-out, transform 180ms ease-out;
@@ -114,12 +117,14 @@
   .mac-cutout-zone:hover .mac-cutout,
   .mac-cutout-zone:focus-within .mac-cutout {
     opacity: 1;
+    pointer-events: auto;
     transform: translate(0, 0) scale(1);
   }
 
   @media (hover: none) {
     .mac-cutout {
       opacity: 1;
+      pointer-events: auto;
       transform: none;
     }
   }
