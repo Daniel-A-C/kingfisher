@@ -21,6 +21,20 @@ static CFAbsoluteTime kfLastDeactivateTime = 0;
 
 static const CGFloat kfWindowCornerRadius = 14.0;
 
+static NSImage *kfRoundedMaskImage(CGFloat radius) {
+    CGFloat edge = radius * 2.0 + 1.0;
+    NSSize size = NSMakeSize(edge, edge);
+    NSImage *img = [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect dstRect) {
+        [[NSColor blackColor] setFill];
+        NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:dstRect xRadius:radius yRadius:radius];
+        [path fill];
+        return YES;
+    }];
+    img.capInsets = NSEdgeInsetsMake(radius, radius, radius, radius);
+    img.resizingMode = NSImageResizingModeStretch;
+    return img;
+}
+
 static void kfClipWindowToRoundedShell(NSWindow *win) {
     [win setOpaque:NO];
     [win setBackgroundColor:[NSColor clearColor]];
@@ -33,13 +47,19 @@ static void kfClipWindowToRoundedShell(NSWindow *win) {
             content.layer.cornerRadius = kfWindowCornerRadius;
             content.layer.masksToBounds = YES;
         }
+        NSImage *mask = kfRoundedMaskImage(kfWindowCornerRadius);
         for (NSView *sub in [content subviews]) {
+            [sub setWantsLayer:YES];
+            if (sub.layer != nil) {
+                sub.layer.cornerRadius = kfWindowCornerRadius;
+                sub.layer.masksToBounds = YES;
+            }
             if ([sub isKindOfClass:[NSVisualEffectView class]]) {
-                [sub setWantsLayer:YES];
-                if (sub.layer != nil) {
-                    sub.layer.cornerRadius = kfWindowCornerRadius;
-                    sub.layer.masksToBounds = YES;
-                }
+                NSVisualEffectView *vev = (NSVisualEffectView *)sub;
+                vev.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+                vev.state = NSVisualEffectStateActive;
+                vev.material = NSVisualEffectMaterialPopover;
+                vev.maskImage = mask;
             }
         }
     }
@@ -49,32 +69,27 @@ static void kfClipWindowToRoundedShell(NSWindow *win) {
 static void kfApplyWindowBlur(double blur) {
     dispatch_async(dispatch_get_main_queue(), ^{
         double clamped = blur < 0.0 ? 0.0 : (blur > 1.0 ? 1.0 : blur);
-        int radius = (int)(clamped * 40.0 + 0.5);
 
+        // Explicitly disable raw SkyLight CGS window blur, which always blurs a
+        // sharp 90-degree rectangle on borderless windows and leaks pointy corners.
         kfCGSDefaultConnFn defaultConn = (kfCGSDefaultConnFn)dlsym(RTLD_DEFAULT, "CGSDefaultConnectionForThread");
         kfCGSSetBlurRadiusFn setBlur = (kfCGSSetBlurRadiusFn)dlsym(RTLD_DEFAULT, "CGSSetWindowBackgroundBlurRadius");
-        BOOL hasCGSBlur = (defaultConn != NULL && setBlur != NULL);
 
         for (NSWindow *win in [NSApp windows]) {
             kfClipWindowToRoundedShell(win);
 
+            if (defaultConn != NULL && setBlur != NULL) {
+                setBlur(defaultConn(), [win windowNumber], 0);
+            }
+
             NSView *content = [win contentView];
             for (NSView *sub in [content subviews]) {
                 if ([sub isKindOfClass:[NSVisualEffectView class]]) {
-                    if (hasCGSBlur) {
-                        // Hide macOS's murky NSVisualEffectView material so opacity scales
-                        // cleanly from 0% to 100% and blur is controlled purely by radius.
-                        [sub setHidden:YES];
-                    } else {
-                        [sub setHidden:(clamped <= 0.001)];
-                        [sub setAlphaValue:clamped];
-                    }
+                    [sub setHidden:(clamped <= 0.001)];
+                    [sub setAlphaValue:clamped];
                 }
             }
 
-            if (hasCGSBlur) {
-                setBlur(defaultConn(), [win windowNumber], radius);
-            }
             [win invalidateShadow];
         }
     });
@@ -151,6 +166,12 @@ static void kfHideNativeWindowButtons(void) {
     });
 }
 static void kfSetApplicationIcon(const void *bytes, int length) {
+    // When running from a bundled .app, let macOS load the bundle icon directly
+    // instead of overriding NSApp.applicationIconImage at runtime — runtime bitmap
+    // overrides opt out of macOS Liquid Glass Clear/Tinted monochrome rendering.
+    if ([[[NSBundle mainBundle] bundlePath] hasSuffix:@".app"]) {
+        return;
+    }
     if (bytes == NULL || length <= 0) {
         return;
     }
