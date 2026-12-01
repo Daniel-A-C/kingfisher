@@ -8,6 +8,7 @@ import type {
   CaptureBatchResponse,
   CaptureNoteResponse,
   CaptureResponse,
+  GitCommit,
   Preferences,
   ProjectOverview,
   TaskPatch,
@@ -22,6 +23,7 @@ declare global {
           GetState(): Promise<AppState>;
           ScanProjects(): Promise<AppState>;
           GetProjectOverviews(): Promise<ProjectOverview[]>;
+          GetProjectCommits(projectPath: string, limit: number): Promise<GitCommit[]>;
           OpenProjectTab(path: string): Promise<AppState>;
           CloseProjectTab(path: string): Promise<AppState>;
           SetActiveTab(path: string): Promise<AppState>;
@@ -101,6 +103,8 @@ export const api = {
   getState: () => backend().GetState(),
   scanProjects: () => backend().ScanProjects(),
   getProjectOverviews: () => backend().GetProjectOverviews(),
+  getProjectCommits: (projectPath: string, limit = 180) =>
+    backend().GetProjectCommits(projectPath, limit),
   openProjectTab: (path: string) => backend().OpenProjectTab(path),
   closeProjectTab: (path: string) => backend().CloseProjectTab(path),
   setActiveTab: (path: string) => backend().SetActiveTab(path),

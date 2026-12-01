@@ -1,21 +1,24 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Board, Task } from '../lib/types';
+  import { api } from '../lib/api';
+  import type { Board, GitCommit, Task } from '../lib/types';
 
   interface Props {
     board: Board;
+    projectPath: string;
     onBack: () => void;
     onSelectTask: (task: Task) => void;
     onReopenTask: (taskID: string) => void;
   }
 
-  let { board, onBack, onSelectTask, onReopenTask }: Props = $props();
+  let { board, projectPath, onBack, onSelectTask, onReopenTask }: Props = $props();
 
   interface DayCluster {
     dateKey: string; // YYYY-MM-DD
     label: string; // e.g. Nov 27
     fullLabel: string; // e.g. Nov 27, 2026
     tasks: Task[];
+    commits: GitCommit[];
   }
 
   interface BlossomNode {
@@ -28,20 +31,56 @@
     delayMs: number;
   }
 
+  interface CommitLeafNode {
+    commit: GitCommit;
+    cx: number;
+    cy: number;
+    size: number;
+    stemPath: string;
+    delayMs: number;
+  }
+
   interface DayBranch {
     cluster: DayCluster;
     stemX: number;
     stemY: number;
     goUp: boolean;
     blossoms: BlossomNode[];
+    leaves: CommitLeafNode[];
   }
 
   let scrollEl: HTMLDivElement | undefined = $state();
   let selectedDateKey = $state<string | null>(null);
   let hoveredTask = $state<Task | null>(null);
+  let hoveredCommit = $state<GitCommit | null>(null);
+  let gitCommits = $state<GitCommit[]>([]);
 
-  function taskDayKey(t: Task): string {
-    const raw = t.completed_at || t.updated || t.created || '';
+  $effect(() => {
+    const path = projectPath;
+    if (!path) {
+      gitCommits = [];
+      return;
+    }
+    let cancelled = false;
+    api
+      .getProjectCommits(path, 180)
+      .then((list) => {
+        if (!cancelled) {
+          gitCommits = list ?? [];
+          requestAnimationFrame(() => {
+            if (scrollEl) scrollEl.scrollLeft = scrollEl.scrollWidth;
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) gitCommits = [];
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  function isoDayKey(raw: string): string {
     const parsed = Date.parse(raw);
     if (!Number.isNaN(parsed)) {
       const d = new Date(parsed);
@@ -51,6 +90,19 @@
       return `${y}-${m}-${day}`;
     }
     return raw.slice(0, 10) || 'Undated';
+  }
+
+  function taskDayKey(t: Task): string {
+    return isoDayKey(t.completed_at || t.updated || t.created || '');
+  }
+
+  function formatCommitTime(iso: string): string {
+    const parsed = Date.parse(iso);
+    if (Number.isNaN(parsed)) return '';
+    return new Date(parsed).toLocaleTimeString(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
   }
 
   function formatDayLabels(dateKey: string): { short: string; full: string } {
@@ -98,18 +150,34 @@
   let doneTasks = $derived(board.tasks.filter((t) => t.status === 'done'));
 
   let dayClusters = $derived.by<DayCluster[]>(() => {
-    const map = new Map<string, Task[]>();
+    const map = new Map<string, { tasks: Task[]; commits: GitCommit[] }>();
+    const ensure = (key: string) => {
+      let bucket = map.get(key);
+      if (!bucket) {
+        bucket = { tasks: [], commits: [] };
+        map.set(key, bucket);
+      }
+      return bucket;
+    };
+
     for (const t of doneTasks) {
-      const key = taskDayKey(t);
-      const list = map.get(key) ?? [];
-      list.push(t);
-      map.set(key, list);
+      ensure(taskDayKey(t)).tasks.push(t);
     }
+    for (const c of gitCommits) {
+      ensure(isoDayKey(c.date)).commits.push(c);
+    }
+
     return Array.from(map.entries())
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([dateKey, tasks]) => {
+      .map(([dateKey, bucket]) => {
         const { short, full } = formatDayLabels(dateKey);
-        return { dateKey, label: short, fullLabel: full, tasks };
+        return {
+          dateKey,
+          label: short,
+          fullLabel: full,
+          tasks: bucket.tasks,
+          commits: bucket.commits,
+        };
       });
   });
 
@@ -196,12 +264,35 @@
         };
       });
 
+      // Git commits sprout as emerald leaf-diamonds along the opposite side of the day's stem
+      const leafDir = -dir;
+      const cn = cluster.commits.length;
+      const leaves: CommitLeafNode[] = cluster.commits.map((commit, ci) => {
+        const spread = cn === 1 ? 0 : (ci / (cn - 1) - 0.5) * Math.min(136, 32 * cn);
+        const tierOffset = (ci % 2) * 24 + Math.floor(ci / 5) * 20;
+        const reach = 52 + tierOffset;
+        const cx = anchor.x + spread;
+        const cy = Math.max(38, Math.min(svgHeight - 38, anchor.y + leafDir * reach));
+        const ctrlX = anchor.x + spread * 0.4;
+        const ctrlY = anchor.y + leafDir * (reach * 0.52);
+        const stemPath = `M ${anchor.x} ${anchor.y} Q ${ctrlX} ${ctrlY}, ${cx} ${cy}`;
+        return {
+          commit,
+          cx,
+          cy,
+          size: 7.5,
+          stemPath,
+          delayMs: 180 + Math.min(dayIdx * 55 + ci * 28, 680),
+        };
+      });
+
       return {
         cluster,
         stemX: anchor.x,
         stemY: anchor.y,
         goUp,
         blossoms,
+        leaves,
       };
     });
 
@@ -229,16 +320,22 @@
       <span class="heading-ornament" aria-hidden="true">☙</span>
     </div>
 
-    <span class="chronicle-meta">
-      {doneTasks.length} bloom{doneTasks.length === 1 ? '' : 's'} · {dayClusters.length} active day{dayClusters.length === 1 ? '' : 's'}
-    </span>
+    <div class="chronicle-meta">
+      <span class="meta-legend task-legend">✦ {doneTasks.length} task{doneTasks.length === 1 ? '' : 's'}</span>
+      {#if gitCommits.length > 0}
+        <span class="meta-sep">·</span>
+        <span class="meta-legend git-legend">⎇ {gitCommits.length} commit{gitCommits.length === 1 ? '' : 's'}</span>
+      {/if}
+      <span class="meta-sep">·</span>
+      <span>{dayClusters.length} day{dayClusters.length === 1 ? '' : 's'}</span>
+    </div>
   </header>
 
-  {#if doneTasks.length === 0}
+  {#if doneTasks.length === 0 && gitCommits.length === 0}
     <div class="empty-conservatory">
       <span class="empty-seed" aria-hidden="true">❀</span>
       <h2>The Vine Awaits Its First Bloom</h2>
-      <p>Complete a task on the Open Task Field and it will unfurl here as a glowing Art Nouveau blossom.</p>
+      <p>Complete a task or make a Git commit and your work will unfurl here in the Conservatory.</p>
       <button type="button" class="kf-btn kf-btn-primary" onclick={onBack}>
         ← Return to Open Tasks
       </button>
@@ -253,7 +350,7 @@
         height={svgHeight}
         viewBox="0 0 {vineGeometry.width} {svgHeight}"
         role="img"
-        aria-label="Living Art Nouveau vine showing {doneTasks.length} completed tasks across {dayClusters.length} days"
+        aria-label="Living Art Nouveau vine showing {doneTasks.length} completed tasks and {gitCommits.length} Git commits across {dayClusters.length} days"
       >
         <defs>
           <linearGradient id="hortaStemGold" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -294,7 +391,7 @@
         {#each vineGeometry.branches as branch (branch.cluster.dateKey)}
           {@const isSelectedDay = branch.cluster.dateKey === selectedCluster?.dateKey}
           <g class="day-group" class:selected-day={isSelectedDay}>
-            <!-- Branching tendrils -->
+            <!-- Branching tendrils (tasks = solid gold/cerulean, git commits = dashed emerald) -->
             {#each branch.blossoms as b (b.task.id)}
               <path
                 class="tendril-stroke"
@@ -304,13 +401,23 @@
                 stroke-width={isSelectedDay ? '1.7' : '1.25'}
               />
             {/each}
+            {#each branch.leaves as lf (lf.commit.hash)}
+              <path
+                class="tendril-stroke git-tendril"
+                d={lf.stemPath}
+                fill="none"
+                stroke={isSelectedDay ? '#6be0b0' : 'rgba(107, 181, 148, 0.55)'}
+                stroke-width={isSelectedDay ? '1.35' : '1.05'}
+                stroke-dasharray="3 2.5"
+              />
+            {/each}
 
             <!-- Day Stem Medallion (clickable to focus that day) -->
             <g
               class="day-node"
               role="button"
               tabindex="0"
-              aria-label="Inspect {branch.cluster.fullLabel}: {branch.cluster.tasks.length} tasks landed"
+              aria-label="Inspect {branch.cluster.fullLabel}: {branch.cluster.tasks.length} tasks, {branch.cluster.commits.length} commits"
               onclick={() => (selectedDateKey = branch.cluster.dateKey)}
               onkeydown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -335,14 +442,54 @@
               />
               <text
                 x={branch.stemX}
-                y={branch.goUp ? branch.stemY + 24 : branch.stemY - 16}
+                y={branch.goUp ? branch.stemY + 22 : branch.stemY - 14}
                 text-anchor="middle"
                 class="day-label"
                 class:active={isSelectedDay}
               >
-                {branch.cluster.label} · {branch.cluster.tasks.length}
+                {branch.cluster.label} · {branch.cluster.tasks.length + branch.cluster.commits.length}
               </text>
             </g>
+
+            <!-- Git Commit Emerald Leaf-Diamonds -->
+            {#each branch.leaves as lf (lf.commit.hash)}
+              <g
+                class="commit-leaf-node"
+                style="--bloom-delay: {lf.delayMs}ms"
+                role="button"
+                tabindex="0"
+                aria-label="Git commit {lf.commit.short_hash}: {lf.commit.subject} ({branch.cluster.fullLabel})"
+                onmouseenter={() => {
+                  hoveredTask = null;
+                  hoveredCommit = lf.commit;
+                }}
+                onmouseleave={() => {
+                  if (hoveredCommit?.hash === lf.commit.hash) hoveredCommit = null;
+                }}
+                onclick={() => (selectedDateKey = branch.cluster.dateKey)}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    selectedDateKey = branch.cluster.dateKey;
+                  }
+                }}
+              >
+                <polygon
+                  points="{lf.cx},{lf.cy - lf.size - 3} {lf.cx + lf.size + 2},{lf.cy} {lf.cx},{lf.cy + lf.size + 3} {lf.cx - lf.size - 2},{lf.cy}"
+                  fill="#2f9e7a"
+                  opacity="0.22"
+                />
+                <polygon
+                  points="{lf.cx},{lf.cy - lf.size} {lf.cx + lf.size * 0.78},{lf.cy} {lf.cx},{lf.cy + lf.size} {lf.cx - lf.size * 0.78},{lf.cy}"
+                  fill="#2f9e7a"
+                  fill-opacity="0.86"
+                  stroke="#a8f0cf"
+                  stroke-width="1.2"
+                  stroke-linejoin="round"
+                />
+                <circle cx={lf.cx} cy={lf.cy} r="1.9" fill="#e6fff4" opacity="0.92" />
+              </g>
+            {/each}
 
             <!-- Individual Task Jewel Blossoms -->
             {#each branch.blossoms as b (b.task.id)}
@@ -352,7 +499,10 @@
                 role="button"
                 tabindex="0"
                 aria-label="{b.task.id}: {b.task.title} (landed {branch.cluster.fullLabel})"
-                onmouseenter={() => (hoveredTask = b.task)}
+                onmouseenter={() => {
+                  hoveredCommit = null;
+                  hoveredTask = b.task;
+                }}
                 onmouseleave={() => {
                   if (hoveredTask?.id === b.task.id) hoveredTask = null;
                 }}
@@ -397,6 +547,12 @@
           <span class="whisper-title">{hoveredTask.title}</span>
           <span class="whisper-hint">Click blossom for full notes →</span>
         </div>
+      {:else if hoveredCommit}
+        <div class="whisper-slip git-whisper">
+          <span class="whisper-id git-id">⎇ {hoveredCommit.short_hash}</span>
+          <span class="whisper-title">{hoveredCommit.subject}</span>
+          <span class="whisper-hint">{hoveredCommit.author} · {formatCommitTime(hoveredCommit.date)}</span>
+        </div>
       {/if}
 
       {#if selectedCluster}
@@ -406,7 +562,17 @@
               ❧ {selectedCluster.fullLabel}
             </h2>
             <span class="folio-count">
-              {selectedCluster.tasks.length} task{selectedCluster.tasks.length === 1 ? '' : 's'} landed
+              {#if selectedCluster.tasks.length > 0}
+                {selectedCluster.tasks.length} task{selectedCluster.tasks.length === 1 ? '' : 's'}
+              {/if}
+              {#if selectedCluster.tasks.length > 0 && selectedCluster.commits.length > 0}
+                ·
+              {/if}
+              {#if selectedCluster.commits.length > 0}
+                <span class="folio-git-count">
+                  {selectedCluster.commits.length} git commit{selectedCluster.commits.length === 1 ? '' : 's'}
+                </span>
+              {/if}
             </span>
           </div>
 
@@ -430,6 +596,19 @@
                 >
                   ↺ Reopen
                 </button>
+              </li>
+            {/each}
+
+            {#each selectedCluster.commits as commit (commit.hash)}
+              <li class="folio-item git-folio-item">
+                <div class="folio-git-row">
+                  <span class="folio-git-hash">⎇ {commit.short_hash}</span>
+                  <span class="folio-copy">
+                    <span class="folio-git-subject">{commit.subject}</span>
+                    <span class="folio-git-meta">{commit.author} · {formatCommitTime(commit.date)}</span>
+                  </span>
+                  <span class="git-kind-tag">git</span>
+                </div>
               </li>
             {/each}
           </ul>
@@ -482,9 +661,24 @@
   }
 
   .chronicle-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-family: var(--font-mono);
     font-size: 11px;
     color: var(--kf-ivory-soft);
+  }
+
+  .meta-legend.task-legend {
+    color: var(--kf-ochre);
+  }
+
+  .meta-legend.git-legend {
+    color: #82e6be;
+  }
+
+  .meta-sep {
+    opacity: 0.5;
   }
 
   .vine-stage {
@@ -519,7 +713,8 @@
     .main-vine-stroke {
       animation: hortaVineDraw 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    .blossom-node {
+    .blossom-node,
+    .commit-leaf-node {
       animation: hortaBloom 380ms cubic-bezier(0.16, 1, 0.3, 1) var(--bloom-delay, 180ms) both;
     }
   }
@@ -535,18 +730,25 @@
   }
 
   .day-node,
-  .blossom-node {
+  .blossom-node,
+  .commit-leaf-node {
     cursor: pointer;
     outline: none;
   }
 
-  .blossom-node {
+  .blossom-node,
+  .commit-leaf-node {
     transition: filter 140ms ease;
   }
 
   .blossom-node:hover,
   .blossom-node:focus-visible {
     filter: brightness(1.32) drop-shadow(0 0 8px rgba(70, 217, 236, 0.7));
+  }
+
+  .commit-leaf-node:hover,
+  .commit-leaf-node:focus-visible {
+    filter: brightness(1.32) drop-shadow(0 0 8px rgba(107, 224, 176, 0.78));
   }
 
   .day-label {
@@ -581,10 +783,19 @@
     font-size: 12px;
   }
 
+  .whisper-slip.git-whisper {
+    border-color: rgba(107, 224, 176, 0.58);
+    background: rgba(8, 32, 26, 0.9);
+  }
+
   .whisper-id {
     font-family: var(--font-mono);
     color: var(--kf-cerulean);
     flex-shrink: 0;
+  }
+
+  .whisper-id.git-id {
+    color: #82e6be;
   }
 
   .whisper-title {
@@ -631,9 +842,16 @@
   }
 
   .folio-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-family: var(--font-mono);
     font-size: 11px;
     color: var(--kf-cerulean);
+  }
+
+  .folio-git-count {
+    color: #82e6be;
   }
 
   .folio-list {
@@ -722,6 +940,58 @@
   .reopen-btn:hover {
     border-color: var(--kf-cerulean);
     color: var(--kf-ivory);
+  }
+
+  /* Distinct Git Commit rows in the Day Folio */
+  .git-folio-item {
+    border-color: rgba(107, 181, 148, 0.28);
+    border-left: 3px solid #2f9e7a;
+    background: rgba(6, 24, 20, 0.56);
+  }
+
+  .folio-git-row {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 4px;
+  }
+
+  .folio-git-hash {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: #82e6be;
+    flex-shrink: 0;
+  }
+
+  .folio-git-subject {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    color: var(--kf-ivory-soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .folio-git-meta {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--kf-ivory-dim);
+  }
+
+  .git-kind-tag {
+    margin-left: auto;
+    flex-shrink: 0;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(107, 181, 148, 0.45);
+    background: rgba(47, 158, 122, 0.18);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #9ff0cc;
   }
 
   .empty-conservatory {

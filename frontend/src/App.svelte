@@ -810,6 +810,7 @@
     {:else if mode === 'chronicle' && activeBoard}
       <ChronicleView
         board={activeBoard}
+        projectPath={appState.active_tab}
         onBack={closeChronicle}
         onSelectTask={(t) => (selectedTaskID = t.id)}
         onReopenTask={handleReopenTask}

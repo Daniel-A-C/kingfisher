@@ -307,6 +307,15 @@ func (a *App) GetProjectOverviews() []projectinfo.Overview {
 	return projectinfo.CollectAll(ctx, projectsCopy, tabsCopy, activeTab, boardsCopy)
 }
 
+// GetProjectCommits returns recent Git commits for a project directory to display in the Chronicle.
+func (a *App) GetProjectCommits(projectPath string, limit int) []projectinfo.GitCommit {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return projectinfo.CollectGitCommits(ctx, projectPath, limit)
+}
+
 // OpenProjectTab loads a project's .kingfisher.yaml, registers it, starts watching it, and switches to its tab.
 func (a *App) OpenProjectTab(projectDir string) (AppState, error) {
 	abs, err := filepath.Abs(registry.ExpandHome(projectDir))

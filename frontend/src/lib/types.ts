@@ -162,6 +162,14 @@ export interface GitStats {
   languages: LanguageStat[];
 }
 
+export interface GitCommit {
+  hash: string;
+  short_hash: string;
+  subject: string;
+  author: string;
+  date: string;
+}
+
 export interface TaskSummary {
   total: number;
   backlog: number;

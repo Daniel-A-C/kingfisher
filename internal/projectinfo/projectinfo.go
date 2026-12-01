@@ -41,6 +41,15 @@ type GitStats struct {
 	Languages     []LanguageStat `json:"languages"`
 }
 
+// GitCommit represents a single Git commit entry for the Conservatory Chronicle timeline.
+type GitCommit struct {
+	Hash      string `json:"hash"`
+	ShortHash string `json:"short_hash"`
+	Subject   string `json:"subject"`
+	Author    string `json:"author"`
+	Date      string `json:"date"`
+}
+
 // TaskSummary summarizes a project's Kingfisher board task counts.
 type TaskSummary struct {
 	Total             int    `json:"total"`
@@ -470,4 +479,51 @@ func runGitRaw(ctx context.Context, dir string, args ...string) ([]byte, error) 
 	cmd := exec.CommandContext(cmdCtx, "git", args...)
 	cmd.Dir = dir
 	return cmd.Output()
+}
+
+// CollectGitCommits returns recent Git commits for projectDir (newest first) for Chronicle display.
+func CollectGitCommits(ctx context.Context, projectDir string, limit int) []GitCommit {
+	if limit <= 0 {
+		limit = 150
+	}
+	if limit > 400 {
+		limit = 400
+	}
+
+	if info, err := os.Stat(projectDir); err != nil || !info.IsDir() {
+		return []GitCommit{}
+	}
+
+	out, err := runGit(
+		ctx,
+		projectDir,
+		"log",
+		"-n",
+		strconv.Itoa(limit),
+		"--format=%H%x1f%h%x1f%cI%x1f%an%x1f%s",
+	)
+	if err != nil {
+		return []GitCommit{}
+	}
+
+	rawLines := strings.Split(strings.TrimSpace(out), "\n")
+	commits := make([]GitCommit, 0, len(rawLines))
+	for _, line := range rawLines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		parts := strings.SplitN(line, "\x1f", 5)
+		if len(parts) < 5 {
+			continue
+		}
+		commits = append(commits, GitCommit{
+			Hash:      parts[0],
+			ShortHash: parts[1],
+			Date:      parts[2],
+			Author:    parts[3],
+			Subject:   parts[4],
+		})
+	}
+	return commits
 }

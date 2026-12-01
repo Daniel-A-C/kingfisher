@@ -81,6 +81,14 @@ func TestCollectGitStatsAndMakeup(t *testing.T) {
 	if stats.Languages[0].Lines != 2 || stats.Languages[1].Lines != 1 {
 		t.Fatalf("unexpected per-language line counts: %+v", stats.Languages)
 	}
+
+	commits := CollectGitCommits(context.Background(), dir, 20)
+	if len(commits) != 1 {
+		t.Fatalf("expected 1 git commit, got %d", len(commits))
+	}
+	if commits[0].Subject != "Initial Kingfisher commit" || commits[0].Author != "Tester" || commits[0].ShortHash == "" || commits[0].Date == "" {
+		t.Fatalf("unexpected commit entry: %+v", commits[0])
+	}
 }
 
 func TestCollectGitStatsNonRepo(t *testing.T) {
