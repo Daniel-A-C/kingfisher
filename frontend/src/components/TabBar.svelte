@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import type { Board } from "../lib/types";
 
   interface Props {
@@ -42,6 +43,26 @@
       activeCount: 0,
     };
   }
+
+  let birdFlapping = $state(false);
+  let flapTimer: number | undefined;
+
+  function handleBrandClick() {
+    birdFlapping = false;
+    if (flapTimer !== undefined) window.clearTimeout(flapTimer);
+    requestAnimationFrame(() => {
+      birdFlapping = true;
+      flapTimer = window.setTimeout(() => {
+        birdFlapping = false;
+        flapTimer = undefined;
+      }, 540);
+    });
+    onToggleHome();
+  }
+
+  onDestroy(() => {
+    if (flapTimer !== undefined) window.clearTimeout(flapTimer);
+  });
 
   function shortcutHint(idx: number, total: number): string {
     if (idx < 8) return `⌘${idx + 1}`;
@@ -154,10 +175,11 @@
       type="button"
       class="corner-medallion-btn brand-medallion-btn"
       class:home-active={homeActive}
+      class:is-flapping={birdFlapping}
       style="--wails-draggable: no-drag"
       aria-pressed={homeActive}
       title="Home Menu — Project Overview (⌘0 / ⌘⇧H)"
-      onclick={onToggleHome}
+      onclick={handleBrandClick}
     >
       <svg
         class="corner-medallion-svg"
@@ -277,6 +299,7 @@
             opacity="0.46"
           />
           <path
+            class="kf-bird-ripple"
             d="M14 96 C32 88, 50 92, 67 98 C84 103, 99 100, 114 92"
             fill="none"
             stroke="#46d9ec"
@@ -284,81 +307,92 @@
             stroke-linecap="round"
             opacity="0.5"
           />
-          <path
-            d="M42 74 L23 92 C29 93, 36 91, 42 87 L52 78 Z"
-            fill="url(#kfBrandTealDeep)"
-            stroke="#f6d388"
-            stroke-width="1.6"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M58 47 C68 49, 76 56, 76 67 C76 79, 64 88, 49 87 C42 86, 38 82, 40 75 C45 67, 51 56, 58 47 Z"
-            fill="url(#kfBrandCopper)"
-            stroke="#f6d388"
-            stroke-width="1.7"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M57 52 C43 56, 30 65, 19 79 C30 80, 43 76, 55 68 C60 64, 61 57, 57 52 Z"
-            fill="url(#kfBrandTealDeep)"
-            stroke="#f6d388"
-            stroke-width="1.6"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M62 46 C49 44, 34 49, 19 64 C30 65, 43 62, 54 57 C59 54, 62 50, 62 46 Z"
-            fill="url(#kfBrandTealMid)"
-            stroke="#f6d388"
-            stroke-width="1.7"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M61 45 C50 41, 38 43, 27 52.5 C37 52, 47 51, 56 49 Z"
-            fill="url(#kfBrandCerulean)"
-            stroke="#f6d388"
-            stroke-width="1.4"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M77 37 L110 42.5 L77 43 Z"
-            fill="url(#kfBrandBeakTop)"
-            stroke="#f6d388"
-            stroke-width="1.5"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M77 43 L109.5 42.5 L76 46.8 Z"
-            fill="url(#kfBrandBeakBot)"
-            stroke="#f6d388"
-            stroke-width="1.4"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M42 43.5 C48 31.5, 60 26.5, 71.5 30.5 C77.5 32.5, 80.5 36.5, 79.5 43 C75.5 48, 66.5 51, 57 50 C50 49, 45 47, 42 43.5 Z"
-            fill="url(#kfBrandCerulean)"
-            stroke="#f6d388"
-            stroke-width="1.7"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M59 43 C62.5 41.2, 66.5 42, 67 44.5 C64 45.5, 60 45, 59 43 Z"
-            fill="#e86f38"
-          />
-          <path
-            d="M58.5 46 C63.5 43.5, 69.5 43.5, 75.5 45 C72.5 50, 65.5 53, 58.5 51.5 C55.5 50.5, 56 48, 58.5 46 Z"
-            fill="#f8f1e2"
-            stroke="#dca248"
-            stroke-width="1"
-          />
-          <circle
-            cx="71"
-            cy="38.4"
-            r="3.2"
-            fill="#061216"
-            stroke="#f6d388"
-            stroke-width="1.1"
-          />
-          <circle cx="72" cy="37.5" r="1.1" fill="#fffdf7" />
+          <g class="kf-bird-body">
+            <path
+              class="kf-bird-tail"
+              d="M42 74 L23 92 C29 93, 36 91, 42 87 L52 78 Z"
+              fill="url(#kfBrandTealDeep)"
+              stroke="#f6d388"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M58 47 C68 49, 76 56, 76 67 C76 79, 64 88, 49 87 C42 86, 38 82, 40 75 C45 67, 51 56, 58 47 Z"
+              fill="url(#kfBrandCopper)"
+              stroke="#f6d388"
+              stroke-width="1.7"
+              stroke-linejoin="round"
+            />
+            <g class="kf-bird-wing kf-bird-wing-outer">
+              <path
+                d="M57 52 C43 56, 30 65, 19 79 C30 80, 43 76, 55 68 C60 64, 61 57, 57 52 Z"
+                fill="url(#kfBrandTealDeep)"
+                stroke="#f6d388"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+              />
+            </g>
+            <g class="kf-bird-wing kf-bird-wing-mid">
+              <path
+                d="M62 46 C49 44, 34 49, 19 64 C30 65, 43 62, 54 57 C59 54, 62 50, 62 46 Z"
+                fill="url(#kfBrandTealMid)"
+                stroke="#f6d388"
+                stroke-width="1.7"
+                stroke-linejoin="round"
+              />
+            </g>
+            <g class="kf-bird-wing kf-bird-wing-covert">
+              <path
+                d="M61 45 C50 41, 38 43, 27 52.5 C37 52, 47 51, 56 49 Z"
+                fill="url(#kfBrandCerulean)"
+                stroke="#f6d388"
+                stroke-width="1.4"
+                stroke-linejoin="round"
+              />
+            </g>
+            <g class="kf-bird-head">
+              <path
+                d="M77 37 L110 42.5 L77 43 Z"
+                fill="url(#kfBrandBeakTop)"
+                stroke="#f6d388"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M77 43 L109.5 42.5 L76 46.8 Z"
+                fill="url(#kfBrandBeakBot)"
+                stroke="#f6d388"
+                stroke-width="1.4"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M42 43.5 C48 31.5, 60 26.5, 71.5 30.5 C77.5 32.5, 80.5 36.5, 79.5 43 C75.5 48, 66.5 51, 57 50 C50 49, 45 47, 42 43.5 Z"
+                fill="url(#kfBrandCerulean)"
+                stroke="#f6d388"
+                stroke-width="1.7"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M59 43 C62.5 41.2, 66.5 42, 67 44.5 C64 45.5, 60 45, 59 43 Z"
+                fill="#e86f38"
+              />
+              <path
+                d="M58.5 46 C63.5 43.5, 69.5 43.5, 75.5 45 C72.5 50, 65.5 53, 58.5 51.5 C55.5 50.5, 56 48, 58.5 46 Z"
+                fill="#f8f1e2"
+                stroke="#dca248"
+                stroke-width="1"
+              />
+              <circle
+                cx="71"
+                cy="38.4"
+                r="3.2"
+                fill="#061216"
+                stroke="#f6d388"
+                stroke-width="1.1"
+              />
+              <circle cx="72" cy="37.5" r="1.1" fill="#fffdf7" />
+            </g>
+          </g>
         </g>
         <circle
           cx="64"
@@ -835,6 +869,7 @@
     cursor: pointer;
     color: inherit;
     pointer-events: auto;
+    width: 50px;
     min-width: 50px;
     min-height: 50px;
     transition:
@@ -863,14 +898,180 @@
   }
 
   .corner-medallion-btn:hover .corner-medallion-svg {
-    transform: scale(1.05);
     filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72))
       drop-shadow(0 0 12px rgba(246, 211, 136, 0.42));
   }
 
   .capture-medallion-btn:hover .corner-medallion-svg {
+    transform: scale(1.05);
     filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72))
       drop-shadow(0 0 14px rgba(70, 217, 236, 0.56));
+  }
+
+  /* Kingfisher Bird Hover & Click Wing-Flap Animations (KNG-26) */
+  .kf-bird-body {
+    transform-origin: 64px 62px;
+  }
+
+  .kf-bird-wing-covert {
+    transform-origin: 60px 46px;
+  }
+
+  .kf-bird-wing-mid {
+    transform-origin: 60px 48px;
+  }
+
+  .kf-bird-wing-outer {
+    transform-origin: 58px 52px;
+  }
+
+  .kf-bird-tail {
+    transform-origin: 48px 76px;
+  }
+
+  .kf-bird-head {
+    transform-origin: 64px 44px;
+  }
+
+  .kf-bird-ripple {
+    transform-origin: 64px 96px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Hover: poised, buoyant double wing-flutter */
+    .brand-medallion-btn:hover:not(.is-flapping) .kf-bird-body {
+      animation: kfBirdHoverBody 620ms ease-in-out both;
+    }
+
+    .brand-medallion-btn:hover:not(.is-flapping) .kf-bird-wing-covert {
+      animation: kfBirdHoverWingCovert 620ms ease-in-out 0ms both;
+    }
+
+    .brand-medallion-btn:hover:not(.is-flapping) .kf-bird-wing-mid {
+      animation: kfBirdHoverWingMid 620ms ease-in-out 24ms both;
+    }
+
+    .brand-medallion-btn:hover:not(.is-flapping) .kf-bird-wing-outer {
+      animation: kfBirdHoverWingOuter 620ms ease-in-out 48ms both;
+    }
+
+    .brand-medallion-btn:hover:not(.is-flapping) .kf-bird-tail {
+      animation: kfBirdHoverTail 620ms ease-in-out 20ms both;
+    }
+
+    /* Click: expressive power-stroke takeoff / dive flap */
+    .brand-medallion-btn.is-flapping .kf-bird-body {
+      animation: kfBirdClickBody 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .brand-medallion-btn.is-flapping .kf-bird-wing-covert {
+      animation: kfBirdClickWingCovert 520ms cubic-bezier(0.22, 1, 0.36, 1) 0ms both;
+    }
+
+    .brand-medallion-btn.is-flapping .kf-bird-wing-mid {
+      animation: kfBirdClickWingMid 520ms cubic-bezier(0.22, 1, 0.36, 1) 20ms both;
+    }
+
+    .brand-medallion-btn.is-flapping .kf-bird-wing-outer {
+      animation: kfBirdClickWingOuter 520ms cubic-bezier(0.22, 1, 0.36, 1) 42ms both;
+    }
+
+    .brand-medallion-btn.is-flapping .kf-bird-head {
+      animation: kfBirdClickHead 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .brand-medallion-btn.is-flapping .kf-bird-tail {
+      animation: kfBirdClickTail 520ms cubic-bezier(0.22, 1, 0.36, 1) 18ms both;
+    }
+
+    .brand-medallion-btn.is-flapping .kf-bird-ripple {
+      animation: kfBirdRipplePulse 520ms ease-out both;
+    }
+  }
+
+  @keyframes kfBirdHoverBody {
+    0%, 100% { transform: translate(0, 0); }
+    24% { transform: translate(0, -1.8px); }
+    48% { transform: translate(0, 0.6px); }
+    72% { transform: translate(0, -1.2px); }
+  }
+
+  @keyframes kfBirdHoverWingCovert {
+    0%, 100% { transform: rotate(0deg); }
+    22% { transform: rotate(-15deg); }
+    44% { transform: rotate(7deg); }
+    68% { transform: rotate(-11deg); }
+    86% { transform: rotate(3deg); }
+  }
+
+  @keyframes kfBirdHoverWingMid {
+    0%, 100% { transform: rotate(0deg); }
+    22% { transform: rotate(-19deg); }
+    44% { transform: rotate(9deg); }
+    68% { transform: rotate(-14deg); }
+    86% { transform: rotate(4deg); }
+  }
+
+  @keyframes kfBirdHoverWingOuter {
+    0%, 100% { transform: rotate(0deg); }
+    22% { transform: rotate(-23deg); }
+    44% { transform: rotate(11deg); }
+    68% { transform: rotate(-16deg); }
+    86% { transform: rotate(5deg); }
+  }
+
+  @keyframes kfBirdHoverTail {
+    0%, 100% { transform: rotate(0deg); }
+    26% { transform: rotate(6deg); }
+    52% { transform: rotate(-3deg); }
+    74% { transform: rotate(4deg); }
+  }
+
+  @keyframes kfBirdClickBody {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    22% { transform: translate(1.2px, -3.4px) scale(1.03); }
+    54% { transform: translate(2px, 1.2px) scale(0.99); }
+    78% { transform: translate(0.6px, -1px) scale(1.01); }
+  }
+
+  @keyframes kfBirdClickWingCovert {
+    0%, 100% { transform: rotate(0deg); }
+    20% { transform: rotate(-28deg); }
+    48% { transform: rotate(15deg); }
+    74% { transform: rotate(-9deg); }
+  }
+
+  @keyframes kfBirdClickWingMid {
+    0%, 100% { transform: rotate(0deg); }
+    20% { transform: rotate(-34deg); }
+    48% { transform: rotate(19deg); }
+    74% { transform: rotate(-11deg); }
+  }
+
+  @keyframes kfBirdClickWingOuter {
+    0%, 100% { transform: rotate(0deg); }
+    20% { transform: rotate(-40deg); }
+    48% { transform: rotate(22deg); }
+    74% { transform: rotate(-13deg); }
+  }
+
+  @keyframes kfBirdClickHead {
+    0%, 100% { transform: rotate(0deg); }
+    24% { transform: rotate(-4deg); }
+    50% { transform: rotate(7deg); }
+    78% { transform: rotate(-1.5deg); }
+  }
+
+  @keyframes kfBirdClickTail {
+    0%, 100% { transform: rotate(0deg); }
+    22% { transform: rotate(12deg); }
+    50% { transform: rotate(-9deg); }
+    76% { transform: rotate(4deg); }
+  }
+
+  @keyframes kfBirdRipplePulse {
+    0%, 100% { opacity: 0.5; transform: scaleX(1); }
+    42% { opacity: 0.95; transform: scaleX(1.12); }
   }
 
   .brand-medallion-btn.home-active .corner-medallion-svg {

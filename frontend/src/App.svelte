@@ -2,6 +2,13 @@
   import { onMount } from 'svelte';
   import { api, subscribeEvents } from './lib/api';
   import { createBreathWaveController } from './lib/breathWave';
+  import {
+    CORNER_EXPAND_MS,
+    CORNER_RETRACT_MS,
+    CORNER_REVEAL_ORIGIN,
+    prefersReducedMotion,
+    type CornerOrigin,
+  } from './lib/cornerReveal';
   import type {
     AIConfig,
     AppState,
@@ -73,6 +80,20 @@
     breathWave.trigger(shellEl, source, appState.preferences.reduce_motion);
   }
 
+  type ViewMode = 'home' | 'chronicle' | 'tasks' | 'empty';
+
+  interface ViewTransition {
+    from: ViewMode;
+    to: ViewMode;
+    corner: CornerOrigin;
+    direction: 'expand' | 'retract';
+    id: number;
+  }
+
+  let viewTransition = $state<ViewTransition | null>(null);
+  let transitionTimer: number | undefined;
+  let transitionSeq = 0;
+
   let activeBoard = $derived(
     appState.active_tab ? appState.boards[appState.active_tab] ?? null : null
   );
@@ -80,6 +101,9 @@
     activeBoard ? activeBoard.tasks.filter((t) => t.status === 'done').length : 0
   );
   let showingHome = $derived(homeOpen || (!activeBoard && appState.projects.length > 0));
+  let currentView = $derived<ViewMode>(
+    showingHome ? 'home' : activeBoard ? (chronicleOpen ? 'chronicle' : 'tasks') : 'empty'
+  );
   let activeError = $derived(
     appState.active_tab ? appState.errors[appState.active_tab] : undefined
   );
@@ -133,27 +157,82 @@
     }
   }
 
+  function clearViewTransition() {
+    if (transitionTimer !== undefined) {
+      window.clearTimeout(transitionTimer);
+      transitionTimer = undefined;
+    }
+    viewTransition = null;
+  }
+
+  function startViewTransition(
+    from: ViewMode,
+    to: ViewMode,
+    corner: CornerOrigin,
+    direction: 'expand' | 'retract'
+  ) {
+    if (from === to) return;
+    if (prefersReducedMotion(appState.preferences.reduce_motion)) {
+      clearViewTransition();
+      return;
+    }
+    if (transitionTimer !== undefined) window.clearTimeout(transitionTimer);
+    transitionSeq += 1;
+    const id = transitionSeq;
+    viewTransition = { from, to, corner, direction, id };
+    const duration = direction === 'expand' ? CORNER_EXPAND_MS : CORNER_RETRACT_MS;
+    transitionTimer = window.setTimeout(() => {
+      if (viewTransition?.id === id) {
+        viewTransition = null;
+        transitionTimer = undefined;
+      }
+    }, duration + 40);
+  }
+
   function openHomeMenu() {
+    const prev = currentView;
     selectedTaskID = null;
     homeOpen = true;
+    startViewTransition(prev, 'home', 'tl', 'expand');
     refreshProjectOverviews();
+  }
+
+  function closeHomeMenu() {
+    if (!activeBoard) return;
+    const prev = currentView;
+    homeOpen = false;
+    const next: ViewMode = chronicleOpen ? 'chronicle' : 'tasks';
+    startViewTransition(prev, next, 'tl', 'retract');
   }
 
   function toggleHomeMenu() {
     if (showingHome && activeBoard) {
-      homeOpen = false;
+      closeHomeMenu();
     } else {
       openHomeMenu();
     }
   }
 
+  function openChronicle() {
+    if (!activeBoard) return;
+    const prev = currentView;
+    homeOpen = false;
+    chronicleOpen = true;
+    startViewTransition(prev, 'chronicle', 'br', 'expand');
+  }
+
+  function closeChronicle() {
+    const prev = currentView;
+    chronicleOpen = false;
+    startViewTransition(prev, 'tasks', 'br', 'retract');
+  }
+
   function toggleChronicle() {
     if (!activeBoard) return;
-    if (showingHome) {
-      homeOpen = false;
-      chronicleOpen = true;
+    if (showingHome || !chronicleOpen) {
+      openChronicle();
     } else {
-      chronicleOpen = !chronicleOpen;
+      closeChronicle();
     }
   }
 
@@ -174,6 +253,13 @@
         applyOpacityVar(s.preferences.opacity);
         if (!s.active_tab && s.projects.length > 0) {
           refreshProjectOverviews();
+        } else if (s.projects.length > 0) {
+          // Warm project overviews in background so first Home Menu corner reveal is populated immediately
+          window.setTimeout(() => {
+            if (projectOverviews.length === 0) {
+              refreshProjectOverviews();
+            }
+          }, 800);
         }
         requestAnimationFrame(() => {
           triggerOpeningBreath('launch');
@@ -333,10 +419,10 @@
         }
         if (e.key === 'Escape') {
           e.preventDefault();
-          if (chronicleOpen) {
-            chronicleOpen = false;
+          if (chronicleOpen && !showingHome) {
+            closeChronicle();
           } else if (homeOpen && activeBoard) {
-            homeOpen = false;
+            closeHomeMenu();
           } else {
             api.hideWindow();
           }
@@ -348,12 +434,14 @@
     return () => {
       unsub();
       breathWave.cleanup();
+      clearViewTransition();
       if (chroniclePulseTimer) window.clearTimeout(chroniclePulseTimer);
       window.removeEventListener('keydown', onKeyDown);
     };
   });
 
   async function handleSelectTab(path: string) {
+    clearViewTransition();
     selectedTaskID = null;
     homeOpen = false;
     chronicleOpen = false;
@@ -362,6 +450,7 @@
 
   async function handleOpenProject(path: string) {
     try {
+      clearViewTransition();
       selectedTaskID = null;
       homeOpen = false;
       chronicleOpen = false;
@@ -638,64 +727,110 @@
     }}
   />
 
-  {#if showingHome}
-    <HomeView
-      overviews={projectOverviews}
-      loading={overviewsLoading}
-      hasActiveTab={Boolean(activeBoard)}
-      onOpenProject={handleOpenProject}
-      onInitFolder={handleInitFolder}
-      onRefresh={handleRescan}
-      onQuickCapture={() => {
-        captureColumn = 'ready';
-        captureOpen = true;
-      }}
-      onReturnToBoard={() => (homeOpen = false)}
-    />
-  {:else if activeBoard}
-    {#if chronicleOpen}
+  {#snippet renderView(mode: ViewMode)}
+    {#if mode === 'home'}
+      <HomeView
+        overviews={projectOverviews}
+        loading={overviewsLoading}
+        hasActiveTab={Boolean(activeBoard)}
+        onOpenProject={handleOpenProject}
+        onInitFolder={handleInitFolder}
+        onRefresh={handleRescan}
+        onQuickCapture={() => {
+          captureColumn = 'ready';
+          captureOpen = true;
+        }}
+        onReturnToBoard={closeHomeMenu}
+      />
+    {:else if mode === 'chronicle' && activeBoard}
       <ChronicleView
         board={activeBoard}
-        onBack={() => (chronicleOpen = false)}
+        onBack={closeChronicle}
         onSelectTask={(t) => (selectedTaskID = t.id)}
         onReopenTask={handleReopenTask}
       />
-    {:else}
+    {:else if mode === 'tasks' && activeBoard}
       <TaskField
         board={activeBoard}
         parseError={activeError}
         onSelectTask={(t) => (selectedTaskID = t.id)}
         onTogglePin={handleTogglePin}
         onCompleteTask={handleCompleteTask}
-        onOpenChronicle={() => (chronicleOpen = true)}
+        onOpenChronicle={openChronicle}
         onQuickCapture={() => {
           captureColumn = 'ready';
           captureOpen = true;
         }}
       />
-    {/if}
-  {:else}
-    <section class="empty-aviary">
-      <div class="aviary-arch">
-        <span class="aviary-glyph">✦</span>
-        <h1 class="aviary-title">Kingfisher</h1>
-        <p class="aviary-subtitle">
-          Single-file, gitignored project boards synced live with your coding agents.
-        </p>
-        <div class="aviary-buttons">
-          <button type="button" class="kf-btn kf-btn-primary" onclick={handleInitFolder}>
-            ✦ Open or Initialize a Project Folder
-          </button>
-          {#if appState.projects.length > 0}
-            <button type="button" class="kf-btn" onclick={() => (switcherOpen = true)}>
-              Browse {appState.projects.length} Discovered Project{appState.projects.length === 1 ? '' : 's'}
-              <span class="kf-kbd">⌘K</span>
+    {:else}
+      <section class="empty-aviary">
+        <div class="aviary-arch">
+          <span class="aviary-glyph">✦</span>
+          <h1 class="aviary-title">Kingfisher</h1>
+          <p class="aviary-subtitle">
+            Single-file, gitignored project boards synced live with your coding agents.
+          </p>
+          <div class="aviary-buttons">
+            <button type="button" class="kf-btn kf-btn-primary" onclick={handleInitFolder}>
+              ✦ Open or Initialize a Project Folder
             </button>
-          {/if}
+            {#if appState.projects.length > 0}
+              <button type="button" class="kf-btn" onclick={() => (switcherOpen = true)}>
+                Browse {appState.projects.length} Discovered Project{appState.projects.length === 1 ? '' : 's'}
+                <span class="kf-kbd">⌘K</span>
+              </button>
+            {/if}
+          </div>
         </div>
+      </section>
+    {/if}
+  {/snippet}
+
+  <div class="kf-view-stage">
+    <!-- Outgoing view rendered underneath during an expand (fades gently as the iris reveals the new view) -->
+    {#if viewTransition && viewTransition.direction === 'expand'}
+      <div class="kf-view-pane kf-view-outgoing-under" aria-hidden="true">
+        {@render renderView(viewTransition.from)}
       </div>
-    </section>
-  {/if}
+    {/if}
+
+    <!-- Active view ALWAYS stays mounted in this single stable slot (never remounts when transition ends) -->
+    <div
+      class="kf-view-pane kf-view-active"
+      class:is-expanding={viewTransition?.direction === 'expand'}
+      style={viewTransition?.direction === 'expand'
+        ? `--kf-reveal-origin: ${CORNER_REVEAL_ORIGIN[viewTransition.corner]}`
+        : undefined}
+    >
+      {@render renderView(currentView)}
+    </div>
+
+    <!-- Outgoing view rendered on top during a retract (shrinks cleanly back into the corner) -->
+    {#if viewTransition && viewTransition.direction === 'retract'}
+      {#key viewTransition.id}
+        <div
+          class="kf-view-pane kf-view-outgoing-over is-retracting"
+          style="--kf-reveal-origin: {CORNER_REVEAL_ORIGIN[viewTransition.corner]}"
+          aria-hidden="true"
+        >
+          {@render renderView(viewTransition.from)}
+        </div>
+      {/key}
+    {/if}
+
+    <!-- Subtle gilded leading-edge arc sweep -->
+    {#if viewTransition}
+      {#key viewTransition.id}
+        <div
+          class="kf-corner-arc-sweep"
+          class:is-expanding={viewTransition.direction === 'expand'}
+          class:is-retracting={viewTransition.direction === 'retract'}
+          style="--kf-reveal-origin: {CORNER_REVEAL_ORIGIN[viewTransition.corner]}"
+          aria-hidden="true"
+        ></div>
+      {/key}
+    {/if}
+  </div>
 
   {#if toastMessage}
     <div class="kf-toast" role="status">
@@ -710,6 +845,7 @@
 
   <QuickCaptureModal
     open={captureOpen}
+    reduceMotion={appState.preferences.reduce_motion}
     defaultStatus={captureColumn}
     projectName={activeBoard?.project.name ?? ''}
     projectCount={appState.projects.length}

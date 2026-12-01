@@ -4,7 +4,10 @@
  * Tests pointer coordinates (not event.target) on both pointerdown and pointerup
  * so dragging a text selection onto the backdrop never dismisses the dialog.
  */
-export function attachLightDismissFallback(dialog: HTMLDialogElement): () => void {
+export function attachLightDismissFallback(
+  dialog: HTMLDialogElement,
+  onDismiss?: () => void
+): () => void {
   if ('closedBy' in HTMLDialogElement.prototype) {
     return () => {};
   }
@@ -25,7 +28,11 @@ export function attachLightDismissFallback(dialog: HTMLDialogElement): () => voi
   };
   const onUp = (e: PointerEvent) => {
     if (pressedOutside && isOutside(e)) {
-      dialog.close();
+      if (onDismiss) {
+        onDismiss();
+      } else {
+        dialog.close();
+      }
     }
     pressedOutside = false;
   };

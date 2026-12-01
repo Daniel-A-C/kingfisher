@@ -497,12 +497,270 @@ dialog.kf-dialog[open] {
   flex-direction: column;
 }
 
-dialog.kf-dialog.kf-drawer {
+  dialog.kf-dialog.kf-drawer {
   margin: 12px 12px 12px auto;
   max-width: min(520px, 92vw);
   height: calc(100vh - 24px);
   max-height: calc(100vh - 24px);
   border-radius: 20px;
+}
+
+/* Unified 4-Corner Feathered Radial Iris Reveal Animations (KNG-28) */
+@property --kf-iris-r {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 150%;
+}
+
+.kf-view-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.kf-view-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.kf-view-pane.kf-view-active {
+  position: relative;
+  z-index: 2;
+}
+
+.kf-view-pane.kf-view-outgoing-under {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.kf-view-pane.kf-view-outgoing-over {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  background: rgba(var(--kf-moss-rgb), max(var(--kf-opacity), 0.72));
+  will-change: opacity;
+}
+
+.kf-shell.fully-transparent .kf-view-pane.kf-view-outgoing-over {
+  background: rgba(var(--kf-moss-rgb), 0.14);
+}
+
+.kf-corner-arc-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at var(--kf-reveal-origin, 46px 41px),
+    transparent max(0%, calc(var(--kf-iris-r) - 24%)),
+    rgba(246, 211, 136, 0.07) max(0%, calc(var(--kf-iris-r) - 14%)),
+    rgba(70, 217, 236, 0.1) max(0%, calc(var(--kf-iris-r) - 7%)),
+    rgba(246, 211, 136, 0.04) max(0%, calc(var(--kf-iris-r) - 2%)),
+    transparent var(--kf-iris-r)
+  );
+  will-change: opacity;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kf-shell:not(.reduce-motion) .kf-view-pane.kf-view-active.is-expanding {
+    -webkit-mask-image: radial-gradient(
+      circle at var(--kf-reveal-origin, 46px 41px),
+      #000 max(0%, calc(var(--kf-iris-r) - 20%)),
+      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r) - 12%)),
+      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r) - 5%)),
+      transparent var(--kf-iris-r)
+    );
+    mask-image: radial-gradient(
+      circle at var(--kf-reveal-origin, 46px 41px),
+      #000 max(0%, calc(var(--kf-iris-r) - 20%)),
+      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r) - 12%)),
+      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r) - 5%)),
+      transparent var(--kf-iris-r)
+    );
+    animation: kfCornerIrisExpand 580ms cubic-bezier(0.25, 0.82, 0.25, 1) both;
+  }
+
+  .kf-shell:not(.reduce-motion) .kf-view-pane.kf-view-outgoing-under {
+    animation: kfCornerUnderFade 510ms cubic-bezier(0.25, 0.82, 0.25, 1) both;
+  }
+
+  .kf-shell:not(.reduce-motion) .kf-view-pane.kf-view-outgoing-over.is-retracting {
+    -webkit-mask-image: radial-gradient(
+      circle at var(--kf-reveal-origin, 46px 41px),
+      #000 max(0%, calc(var(--kf-iris-r) - 20%)),
+      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r) - 12%)),
+      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r) - 5%)),
+      transparent var(--kf-iris-r)
+    );
+    mask-image: radial-gradient(
+      circle at var(--kf-reveal-origin, 46px 41px),
+      #000 max(0%, calc(var(--kf-iris-r) - 20%)),
+      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r) - 12%)),
+      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r) - 5%)),
+      transparent var(--kf-iris-r)
+    );
+    animation: kfCornerIrisRetract 475ms cubic-bezier(0.36, 0, 0.25, 1) both;
+  }
+
+  .kf-shell:not(.reduce-motion) .kf-corner-arc-sweep.is-expanding {
+    animation: kfCornerArcExpand 580ms cubic-bezier(0.25, 0.82, 0.25, 1) both;
+  }
+
+  .kf-shell:not(.reduce-motion) .kf-corner-arc-sweep.is-retracting {
+    animation: kfCornerArcRetract 475ms cubic-bezier(0.36, 0, 0.25, 1) both;
+  }
+
+  /* Corner-origin feathered radial reveal for top-right (Capture) & bottom-left (Settings) modals */
+  .kf-shell:not(.reduce-motion) dialog.kf-corner-modal[open] {
+    -webkit-mask-image: radial-gradient(
+      circle at var(--kf-modal-origin, 50% 50%),
+      #000 max(0%, calc(var(--kf-iris-r) - 22%)),
+      rgba(0, 0, 0, 0.74) max(0%, calc(var(--kf-iris-r) - 13%)),
+      rgba(0, 0, 0, 0.3) max(0%, calc(var(--kf-iris-r) - 5%)),
+      transparent var(--kf-iris-r)
+    );
+    mask-image: radial-gradient(
+      circle at var(--kf-modal-origin, 50% 50%),
+      #000 max(0%, calc(var(--kf-iris-r) - 22%)),
+      rgba(0, 0, 0, 0.74) max(0%, calc(var(--kf-iris-r) - 13%)),
+      rgba(0, 0, 0, 0.3) max(0%, calc(var(--kf-iris-r) - 5%)),
+      transparent var(--kf-iris-r)
+    );
+    animation: kfModalCornerExpand 540ms cubic-bezier(0.25, 0.82, 0.25, 1) both;
+  }
+
+  .kf-shell:not(.reduce-motion) dialog.kf-corner-modal[open]::backdrop {
+    animation: kfModalBackdropIn 470ms ease-out both;
+  }
+
+  .kf-shell:not(.reduce-motion) dialog.kf-corner-modal.is-closing {
+    animation: kfModalCornerRetract 400ms cubic-bezier(0.36, 0, 0.25, 1) both;
+    pointer-events: none;
+  }
+
+  .kf-shell:not(.reduce-motion) dialog.kf-corner-modal.is-closing::backdrop {
+    animation: kfModalBackdropOut 380ms ease-in both;
+  }
+}
+
+dialog.kf-corner-modal.kf-corner-tr {
+  --kf-modal-origin: 96% 4%;
+  --kf-modal-shift-x: 42px;
+  --kf-modal-shift-y: -36px;
+}
+
+dialog.kf-corner-modal.kf-corner-bl {
+  --kf-modal-origin: 4% 96%;
+  --kf-modal-shift-x: -42px;
+  --kf-modal-shift-y: 36px;
+}
+
+@keyframes kfCornerIrisExpand {
+  0% {
+    --kf-iris-r: 0%;
+  }
+  100% {
+    --kf-iris-r: 168%;
+  }
+}
+
+@keyframes kfCornerUnderFade {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+@keyframes kfCornerIrisRetract {
+  0% {
+    opacity: 1;
+    --kf-iris-r: 168%;
+  }
+  82% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    --kf-iris-r: 0%;
+  }
+}
+
+@keyframes kfCornerArcExpand {
+  0% {
+    opacity: 0.75;
+    --kf-iris-r: 0%;
+  }
+  65% {
+    opacity: 0.42;
+  }
+  100% {
+    opacity: 0;
+    --kf-iris-r: 168%;
+  }
+}
+
+@keyframes kfCornerArcRetract {
+  0% {
+    opacity: 0.45;
+    --kf-iris-r: 168%;
+  }
+  100% {
+    opacity: 0;
+    --kf-iris-r: 0%;
+  }
+}
+
+@keyframes kfModalCornerExpand {
+  0% {
+    opacity: 0;
+    --kf-iris-r: 0%;
+    transform: translate3d(var(--kf-modal-shift-x, 0px), var(--kf-modal-shift-y, 0px), 0) scale(0.93);
+  }
+  28% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    --kf-iris-r: 172%;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kfModalCornerRetract {
+  0% {
+    opacity: 1;
+    --kf-iris-r: 172%;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    --kf-iris-r: 0%;
+    transform: translate3d(var(--kf-modal-shift-x, 0px), var(--kf-modal-shift-y, 0px), 0) scale(0.93);
+  }
+}
+
+@keyframes kfModalBackdropIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes kfModalBackdropOut {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 dialog:modal {

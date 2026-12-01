@@ -598,6 +598,7 @@
     cursor: pointer;
     color: inherit;
     pointer-events: auto;
+    width: 50px;
     min-width: 50px;
     min-height: 50px;
     transition:

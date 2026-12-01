@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { api } from '../lib/api';
   import type { AIStatus, Preferences } from '../lib/types';
   import { attachLightDismissFallback } from '../lib/dialog';
+  import { MODAL_RETRACT_MS, prefersReducedMotion } from '../lib/cornerReveal';
 
   interface Props {
     open: boolean;
@@ -16,6 +17,8 @@
 
   let dialogEl: HTMLDialogElement | undefined = $state();
   let aiStatus = $state<AIStatus | null>(null);
+  let closing = $state(false);
+  let closeTimer: number | undefined;
 
   let opacity = $state(0.35);
   let blur = $state(0.25);
@@ -34,14 +37,38 @@
   let initialReduceMotion = false;
   let didSave = false;
 
+  function requestAnimatedClose() {
+    if (!dialogEl || !dialogEl.open || closing) return;
+    if (prefersReducedMotion(preferences.reduce_motion)) {
+      dialogEl.close();
+      return;
+    }
+    closing = true;
+    if (closeTimer !== undefined) window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(() => {
+      closeTimer = undefined;
+      closing = false;
+      if (dialogEl?.open) dialogEl.close();
+    }, MODAL_RETRACT_MS);
+  }
+
   onMount(() => {
     if (!dialogEl) return;
-    return attachLightDismissFallback(dialogEl);
+    return attachLightDismissFallback(dialogEl, requestAnimatedClose);
+  });
+
+  onDestroy(() => {
+    if (closeTimer !== undefined) window.clearTimeout(closeTimer);
   });
 
   $effect(() => {
     if (!dialogEl) return;
     if (open && !dialogEl.open) {
+      if (closeTimer !== undefined) {
+        window.clearTimeout(closeTimer);
+        closeTimer = undefined;
+      }
+      closing = false;
       opacity = preferences.opacity;
       blur = preferences.blur ?? 0.25;
       highContrast = preferences.high_contrast;
@@ -61,12 +88,18 @@
         .getAIStatus()
         .then((st) => (aiStatus = st))
         .catch(() => (aiStatus = null));
-    } else if (!open && dialogEl.open) {
-      dialogEl.close();
+    } else if (!open && dialogEl.open && !closing) {
+      requestAnimatedClose();
     }
   });
 
+  function handleCancel(e: Event) {
+    e.preventDefault();
+    requestAnimatedClose();
+  }
+
   function handleClose() {
+    closing = false;
     if (dialogEl) dialogEl.returnValue = '';
     if (!didSave) {
       onLivePreview({
@@ -122,7 +155,7 @@
         },
       });
       didSave = true;
-      dialogEl?.close();
+      requestAnimatedClose();
     } finally {
       saving = false;
     }
@@ -131,9 +164,11 @@
 
 <dialog
   bind:this={dialogEl}
-  class="kf-dialog settings-dialog"
+  class="kf-dialog settings-dialog kf-corner-modal kf-corner-bl"
+  class:is-closing={closing}
   aria-labelledby="settings-title"
   {...({ closedby: 'any' } as Record<string, string>)}
+  oncancel={handleCancel}
   onclose={handleClose}
 >
   <form class="settings-form" onsubmit={handleSubmit}>
@@ -142,7 +177,7 @@
         <span class="modal-eyebrow">✦ Atelier Preferences</span>
         <h1 id="settings-title" class="modal-title">Settings &amp; Accessibility</h1>
       </div>
-      <button type="button" class="kf-btn" onclick={() => dialogEl?.close()}>Esc</button>
+      <button type="button" class="kf-btn" onclick={requestAnimatedClose}>Esc</button>
     </header>
 
     <div class="settings-body kf-scroll">
@@ -361,7 +396,7 @@
     <footer class="modal-footer">
       <span class="shortcut-note"><span class="kf-kbd">⌘,</span> Settings · <span class="kf-kbd">⌘⇧T</span> Cycle Glass</span>
       <div class="footer-actions">
-        <button type="button" class="kf-btn" onclick={() => dialogEl?.close()}>Close</button>
+        <button type="button" class="kf-btn" onclick={requestAnimatedClose}>Close</button>
         <button type="submit" class="kf-btn kf-btn-primary" disabled={saving}>
           {saving ? 'Saving…' : '✦ Save Preferences'}
         </button>

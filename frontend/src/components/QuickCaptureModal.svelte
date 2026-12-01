@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { api } from '../lib/api';
   import type { AIConfig, AIStatus, Priority } from '../lib/types';
   import { attachLightDismissFallback } from '../lib/dialog';
+  import { MODAL_RETRACT_MS, prefersReducedMotion } from '../lib/cornerReveal';
 
   interface Props {
     open: boolean;
+    reduceMotion?: boolean;
     defaultStatus: string;
     projectName: string;
     projectCount: number;
@@ -17,6 +19,7 @@
 
   let {
     open,
+    reduceMotion = false,
     defaultStatus,
     projectName,
     projectCount,
@@ -28,6 +31,8 @@
 
   let dialogEl: HTMLDialogElement | undefined = $state();
   let textareaEl: HTMLTextAreaElement | undefined = $state();
+  let closing = $state(false);
+  let closeTimer: number | undefined;
 
   let rawContext = $state('');
   let processing = $state(false);
@@ -58,14 +63,38 @@
     { id: 'low', label: 'Low', glyph: '❀' },
   ];
 
+  function requestAnimatedClose() {
+    if (!dialogEl || !dialogEl.open || closing) return;
+    if (prefersReducedMotion(reduceMotion)) {
+      dialogEl.close();
+      return;
+    }
+    closing = true;
+    if (closeTimer !== undefined) window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(() => {
+      closeTimer = undefined;
+      closing = false;
+      if (dialogEl?.open) dialogEl.close();
+    }, MODAL_RETRACT_MS);
+  }
+
   onMount(() => {
     if (!dialogEl) return;
-    return attachLightDismissFallback(dialogEl);
+    return attachLightDismissFallback(dialogEl, requestAnimatedClose);
+  });
+
+  onDestroy(() => {
+    if (closeTimer !== undefined) window.clearTimeout(closeTimer);
   });
 
   $effect(() => {
     if (!dialogEl) return;
     if (open && !dialogEl.open) {
+      if (closeTimer !== undefined) {
+        window.clearTimeout(closeTimer);
+        closeTimer = undefined;
+      }
+      closing = false;
       rawContext = '';
       processing = false;
       showSettings = false;
@@ -83,12 +112,18 @@
         .getAIStatus()
         .then((st) => (aiStatus = st))
         .catch(() => (aiStatus = null));
-    } else if (!open && dialogEl.open) {
-      dialogEl.close();
+    } else if (!open && dialogEl.open && !closing) {
+      requestAnimatedClose();
     }
   });
 
+  function handleCancel(e: Event) {
+    e.preventDefault();
+    requestAnimatedClose();
+  }
+
   function handleClose() {
+    closing = false;
     if (dialogEl) dialogEl.returnValue = '';
     if (open) onClose();
   }
@@ -100,7 +135,7 @@
     try {
       const payload = selectedPriority ? `[priority:${selectedPriority}] ${trimmed}` : trimmed;
       await onCapture(payload, selectedColumn || defaultStatus);
-      dialogEl?.close();
+      requestAnimatedClose();
     } finally {
       processing = false;
     }
@@ -133,9 +168,11 @@
 
 <dialog
   bind:this={dialogEl}
-  class="capture-stage-dialog"
+  class="capture-stage-dialog kf-corner-modal kf-corner-tr"
+  class:is-closing={closing}
   aria-labelledby="capture-title"
   {...({ closedby: 'any' } as Record<string, string>)}
+  oncancel={handleCancel}
   onclose={handleClose}
 >
   {#key openCount}
@@ -352,7 +389,7 @@
             >
               {ringPaused ? '▶' : '⏸'}
             </button>
-            <button type="button" class="kf-btn" onclick={() => dialogEl?.close()}>Esc</button>
+            <button type="button" class="kf-btn" onclick={requestAnimatedClose}>Esc</button>
           </div>
         </header>
 
@@ -413,7 +450,7 @@
             <strong>{selectedColumn}</strong>{selectedPriority ? ` · ${selectedPriority}` : ''}
           </span>
           <div class="footer-actions">
-            <button type="button" class="kf-btn" onclick={() => dialogEl?.close()}>Cancel</button>
+            <button type="button" class="kf-btn" onclick={requestAnimatedClose}>Cancel</button>
             <button
               type="submit"
               class="kf-btn kf-btn-primary"
