@@ -14,6 +14,7 @@
     aiConfig: AIConfig;
     onClose: () => void;
     onCapture: (rawContext: string, defaultStatus: string) => Promise<void>;
+    onCaptureNote: (rawContext: string) => Promise<void>;
     onSaveAIConfig: (cfg: AIConfig) => Promise<void>;
   }
 
@@ -26,6 +27,7 @@
     aiConfig,
     onClose,
     onCapture,
+    onCaptureNote,
     onSaveAIConfig,
   }: Props = $props();
 
@@ -41,8 +43,9 @@
   let aiStatus = $state<AIStatus | null>(null);
   let openCount = $state(0);
 
-  // Partially functional orbital ring controls
-  let selectedColumn = $state('ready');
+  // Partially functional orbital ring controls: Task vs. General Note + Priority hint
+  type CaptureKind = 'task' | 'note';
+  let selectedKind = $state<CaptureKind>('task');
   let selectedPriority = $state<Priority | ''>('');
 
   let editProvider = $state('ollama');
@@ -50,10 +53,9 @@
   let editModel = $state('qwen2.5:1.5b');
   let editEnabled = $state(true);
 
-  const columnNodes = [
-    { id: 'backlog', label: 'Backlog', glyph: '◌' },
-    { id: 'ready', label: 'Ready', glyph: '✦' },
-    { id: 'active', label: 'In Flight', glyph: '❧' },
+  const kindNodes: { id: CaptureKind; label: string; glyph: string }[] = [
+    { id: 'task', label: 'Task', glyph: '✦' },
+    { id: 'note', label: 'Note', glyph: '❧' },
   ];
 
   const priorityNodes: { id: Priority; label: string; glyph: string }[] = [
@@ -98,7 +100,7 @@
       rawContext = '';
       processing = false;
       showSettings = false;
-      selectedColumn = defaultStatus || 'ready';
+      selectedKind = 'task';
       selectedPriority = '';
       editProvider = aiConfig.provider || 'ollama';
       editEndpoint = aiConfig.endpoint || 'http://127.0.0.1:11434';
@@ -133,8 +135,12 @@
     if (!trimmed || processing) return;
     processing = true;
     try {
-      const payload = selectedPriority ? `[priority:${selectedPriority}] ${trimmed}` : trimmed;
-      await onCapture(payload, selectedColumn || defaultStatus);
+      if (selectedKind === 'note') {
+        await onCaptureNote(trimmed);
+      } else {
+        const payload = selectedPriority ? `[priority:${selectedPriority}] ${trimmed}` : trimmed;
+        await onCapture(payload, defaultStatus || 'ready');
+      }
       requestAnimatedClose();
     } finally {
       processing = false;
@@ -307,27 +313,32 @@
       </svg>
 
       <!-- Functional Orbital Nodes mounted along the left & right arcs of the ring -->
-      <div class="orbital-rail orbital-left" role="group" aria-label="Target column">
-        <span class="orbital-heading">Column</span>
-        {#each columnNodes as col, idx (col.id)}
+      <div class="orbital-rail orbital-left" role="group" aria-label="Capture type">
+        <span class="orbital-heading">Kind</span>
+        {#each kindNodes as kind, idx (kind.id)}
           <button
             type="button"
             class="orbital-node"
-            class:selected={selectedColumn === col.id}
+            class:selected={selectedKind === kind.id}
             style="--node-delay: {260 + idx * 70}ms"
-            aria-pressed={selectedColumn === col.id}
+            aria-pressed={selectedKind === kind.id}
             onclick={() => {
-              selectedColumn = col.id;
+              selectedKind = kind.id;
               textareaEl?.focus();
             }}
           >
-            <span class="node-glyph" aria-hidden="true">{col.glyph}</span>
-            <span class="node-label">{col.label}</span>
+            <span class="node-glyph" aria-hidden="true">{kind.glyph}</span>
+            <span class="node-label">{kind.label}</span>
           </button>
         {/each}
       </div>
 
-      <div class="orbital-rail orbital-right" role="group" aria-label="Priority hint">
+      <div
+        class="orbital-rail orbital-right"
+        class:is-dimmed={selectedKind === 'note'}
+        role="group"
+        aria-label="Priority hint"
+      >
         <span class="orbital-heading">Priority</span>
         {#each priorityNodes as pr, idx (pr.id)}
           <button
@@ -404,7 +415,9 @@
             class="kf-textarea context-box"
             rows="5"
             disabled={processing}
-            placeholder="Dump one or more ideas for any project…&#10;&#10;Mention project names to auto-route (e.g. 'For Rookery: fix wallpaper wake fade. Also in Kingfisher: add card keyboard nav.'). Distinct items split into separate tickets."
+            placeholder={selectedKind === 'note'
+              ? "Jot down a general or long-term note for this project (e.g. 'Continuously refine Art Nouveau aesthetics')…"
+              : "Dump one or more ideas for any project…\n\nMention project names to auto-route (e.g. 'For Rookery: fix wallpaper wake fade. Also in Kingfisher: add card keyboard nav.'). Distinct items split into separate tickets."}
             onkeydown={handleKeyDown}
           ></textarea>
 
@@ -446,8 +459,12 @@
 
         <footer class="modal-footer">
           <span class="capture-hint">
-            <span class="kf-kbd">⌘Enter</span> to distill →
-            <strong>{selectedColumn}</strong>{selectedPriority ? ` · ${selectedPriority}` : ''}
+            <span class="kf-kbd">⌘Enter</span>
+            {#if selectedKind === 'note'}
+              to save → <strong>General Note</strong>
+            {:else}
+              to distill → <strong>Task</strong>{selectedPriority ? ` · ${selectedPriority}` : ''}
+            {/if}
           </span>
           <div class="footer-actions">
             <button type="button" class="kf-btn" onclick={requestAnimatedClose}>Cancel</button>
@@ -457,9 +474,11 @@
               disabled={processing || !rawContext.trim()}
             >
               {#if processing}
-                ✦ Distilling…
+                {selectedKind === 'note' ? '❧ Saving…' : '✦ Distilling…'}
+              {:else if selectedKind === 'note'}
+                ❧ Save Note
               {:else}
-                ✦ Capture
+                ✦ Distill Task
               {/if}
             </button>
           </div>
@@ -634,6 +653,12 @@
   .orbital-right {
     right: 6px;
     align-items: flex-start;
+    transition: opacity 180ms ease;
+  }
+
+  .orbital-right.is-dimmed {
+    opacity: 0.3;
+    pointer-events: none;
   }
 
   .orbital-heading {

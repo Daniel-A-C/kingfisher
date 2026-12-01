@@ -134,3 +134,37 @@ func TestPinnedPriorityAndCompletion(t *testing.T) {
 		t.Fatalf("expected CompletedAt timestamp on done task")
 	}
 }
+
+func TestNotesCRUDAndRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	b, _, err := InitProject(dir, "Kingfisher", "KF", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	n1 := b.AddNote("Improve Art Nouveau ornamentation over time")
+	n2 := b.AddNote("Keep animations smooth on macOS WKWebView")
+	if n1.ID != "note-1" || n2.ID != "note-2" {
+		t.Fatalf("unexpected note IDs: %+v, %+v", n1, n2)
+	}
+
+	updated, err := b.UpdateNote(n1.ID, "Continuously refine Art Nouveau stained-glass aesthetics")
+	if err != nil || updated.Text != "Continuously refine Art Nouveau stained-glass aesthetics" {
+		t.Fatalf("unexpected updated note: %+v (err=%v)", updated, err)
+	}
+
+	if err := b.DeleteNote(n2.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := SaveAtomic(dir, b); err != nil {
+		t.Fatal(err)
+	}
+	loaded, _, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.Notes) != 1 || loaded.Notes[0].ID != "note-1" || loaded.Notes[0].Text != updated.Text {
+		t.Fatalf("unexpected round-tripped notes: %+v", loaded.Notes)
+	}
+}

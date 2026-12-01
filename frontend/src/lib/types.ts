@@ -26,10 +26,18 @@ export interface Task {
   agent_notes: string;
 }
 
+export interface Note {
+  id: string;
+  text: string;
+  created: string;
+  updated: string;
+}
+
 export interface Board {
   project: ProjectMeta;
   columns: Column[];
   tasks: Task[];
+  notes?: Note[];
 }
 
 export interface TaskPatch {
@@ -89,6 +97,13 @@ export interface CaptureBatchResponse {
   tickets: CapturedTicket[];
   used_ai: boolean;
   model?: string;
+}
+
+export interface CaptureNoteResponse {
+  state: AppState;
+  project_path: string;
+  project_name: string;
+  note: Note;
 }
 
 export interface Preferences {

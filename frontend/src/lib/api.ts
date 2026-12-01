@@ -6,6 +6,7 @@ import type {
   BoardErrorEvent,
   BoardUpdateEvent,
   CaptureBatchResponse,
+  CaptureNoteResponse,
   CaptureResponse,
   Preferences,
   ProjectOverview,
@@ -37,6 +38,10 @@ declare global {
             activeProjectPath: string,
             defaultStatus: string
           ): Promise<CaptureBatchResponse>;
+          CaptureNote(
+            rawContext: string,
+            activeProjectPath: string
+          ): Promise<CaptureNoteResponse>;
           CaptureTask(
             projectPath: string,
             rawContext: string,
@@ -65,6 +70,9 @@ declare global {
           ): Promise<Board>;
           TogglePinTask(projectPath: string, taskID: string): Promise<Board>;
           DeleteTask(projectPath: string, taskID: string): Promise<Board>;
+          AddNote(projectPath: string, text: string): Promise<Board>;
+          UpdateNote(projectPath: string, noteID: string, text: string): Promise<Board>;
+          DeleteNote(projectPath: string, noteID: string): Promise<Board>;
           SetOpacity(opacity: number): Promise<Preferences>;
           PreviewBlur(blur: number): Promise<void>;
           UpdatePreferences(prefs: Preferences): Promise<AppState>;
@@ -102,6 +110,8 @@ export const api = {
     backend().InitProject(dir, name, prefix, useGitignore),
   captureContext: (rawContext: string, activeProjectPath: string, defaultStatus: string) =>
     backend().CaptureContext(rawContext, activeProjectPath, defaultStatus),
+  captureNote: (rawContext: string, activeProjectPath: string) =>
+    backend().CaptureNote(rawContext, activeProjectPath),
   captureTask: (projectPath: string, rawContext: string, defaultStatus: string) =>
     backend().CaptureTask(projectPath, rawContext, defaultStatus),
   getAIStatus: () => backend().GetAIStatus(),
@@ -126,6 +136,11 @@ export const api = {
     backend().TogglePinTask(projectPath, taskID),
   deleteTask: (projectPath: string, taskID: string) =>
     backend().DeleteTask(projectPath, taskID),
+  addNote: (projectPath: string, text: string) => backend().AddNote(projectPath, text),
+  updateNote: (projectPath: string, noteID: string, text: string) =>
+    backend().UpdateNote(projectPath, noteID, text),
+  deleteNote: (projectPath: string, noteID: string) =>
+    backend().DeleteNote(projectPath, noteID),
   setOpacity: (opacity: number) => backend().SetOpacity(opacity),
   previewBlur: (blur: number) => backend().PreviewBlur(blur),
   updatePreferences: (prefs: Preferences) => backend().UpdatePreferences(prefs),

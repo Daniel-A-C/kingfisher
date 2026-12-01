@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Board, Task } from '../lib/types';
+  import type { Board, Note, Task } from '../lib/types';
 
   interface Props {
     board: Board;
@@ -9,6 +9,9 @@
     onCompleteTask: (taskID: string) => void;
     onOpenChronicle: () => void;
     onQuickCapture: () => void;
+    onUpdateNote: (noteID: string, text: string) => Promise<void>;
+    onDeleteNote: (noteID: string) => Promise<void>;
+    onPromoteNote: (note: Note) => Promise<void>;
   }
 
   let {
@@ -19,12 +22,19 @@
     onCompleteTask,
     onOpenChronicle,
     onQuickCapture,
+    onUpdateNote,
+    onDeleteNote,
+    onPromoteNote,
   }: Props = $props();
 
   let landingIDs = $state<Record<string, boolean>>({});
+  let editingNoteID = $state<string | null>(null);
+  let editingNoteText = $state('');
+  let savingNote = $state(false);
 
   let openTasks = $derived(board.tasks.filter((t) => t.status !== 'done'));
   let doneCount = $derived(board.tasks.filter((t) => t.status === 'done').length);
+  let notes = $derived<Note[]>(board.notes ?? []);
 
   // Pinned tasks (plus any actively in-flight task) rise to the top "Selected Next" shelf
   let pinnedTasks = $derived(
@@ -57,6 +67,36 @@
   function handlePinClick(e: MouseEvent, taskID: string) {
     e.stopPropagation();
     onTogglePin(taskID);
+  }
+
+  function startEditNote(note: Note) {
+    editingNoteID = note.id;
+    editingNoteText = note.text;
+  }
+
+  async function submitEditNote() {
+    if (!editingNoteID || savingNote) return;
+    const trimmed = editingNoteText.trim();
+    if (!trimmed) return;
+    savingNote = true;
+    try {
+      await onUpdateNote(editingNoteID, trimmed);
+      editingNoteID = null;
+      editingNoteText = '';
+    } finally {
+      savingNote = false;
+    }
+  }
+
+  function handleEditNoteKeydown(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      submitEditNote();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      editingNoteID = null;
+      editingNoteText = '';
+    }
   }
 </script>
 
@@ -97,11 +137,11 @@
         </div>
       </div>
     {:else}
-      <!-- Pinned / Selected Next Shelf (only shown when at least 1 task is pinned or active) -->
+      <!-- Queued Tasks Shelf (only shown when at least 1 task is pinned or active) -->
       {#if pinnedTasks.length > 0}
         <div class="pinned-zone">
           <div class="zone-header">
-            <span class="zone-eyebrow">✦ Selected Next · Agent Queue</span>
+            <span class="zone-eyebrow">✦ Queued Tasks</span>
             <div class="zone-line" aria-hidden="true"></div>
           </div>
 
@@ -186,7 +226,13 @@
 
       <!-- Remaining Open Tasks (Equal-Footing Keep-Style Field) -->
       {#if remainingTasks.length > 0}
-        <div class="cards-field">
+        <div class="tasks-zone">
+          <div class="zone-header">
+            <span class="zone-eyebrow tasks-eyebrow">◈ Tasks</span>
+            <div class="zone-line tasks-line" aria-hidden="true"></div>
+          </div>
+
+          <div class="cards-field">
           {#each remainingTasks as task (task.id)}
             <article
               class="kf-specimen prio-{task.priority}"
@@ -244,8 +290,99 @@
               </button>
             </article>
           {/each}
+          </div>
         </div>
       {/if}
+    {/if}
+
+    <!-- General & Long-Term Project Notes Section (only shown when at least 1 note exists) -->
+    {#if notes.length > 0}
+      {#if openTasks.length > 0}
+        <div class="vine-separator notes-separator" aria-hidden="true">
+          <span class="sep-line"></span>
+          <span class="sep-ornament">❧ ❀ ☙</span>
+          <span class="sep-line"></span>
+        </div>
+      {/if}
+
+      <section class="notes-zone" aria-label="General project notes">
+        <div class="zone-header">
+          <span class="zone-eyebrow notes-eyebrow">❧ Notes</span>
+          <div class="zone-line notes-line" aria-hidden="true"></div>
+        </div>
+
+        <div class="notes-grid">
+          {#each notes as note (note.id)}
+            <article class="kf-note-card">
+              {#if editingNoteID === note.id}
+                <textarea
+                  class="kf-textarea note-edit-input"
+                  rows="3"
+                  bind:value={editingNoteText}
+                  onkeydown={handleEditNoteKeydown}
+                  disabled={savingNote}
+                ></textarea>
+                <div class="note-edit-actions">
+                  <button
+                    type="button"
+                    class="note-action-btn"
+                    onclick={() => (editingNoteID = null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    class="note-action-btn save"
+                    onclick={submitEditNote}
+                    disabled={savingNote || !editingNoteText.trim()}
+                  >
+                    Save
+                  </button>
+                </div>
+              {:else}
+                <div class="note-card-head">
+                  <span class="note-glyph" aria-hidden="true">❧</span>
+                  <div class="note-card-actions">
+                    <button
+                      type="button"
+                      class="note-action-btn"
+                      title="Convert this note into a task"
+                      onclick={() => onPromoteNote(note)}
+                    >
+                      ✦ Task
+                    </button>
+                    <button
+                      type="button"
+                      class="note-action-btn"
+                      title="Edit note"
+                      onclick={() => startEditNote(note)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      class="note-action-btn danger"
+                      title="Delete note"
+                      aria-label="Delete note"
+                      onclick={() => onDeleteNote(note.id)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="note-text-btn"
+                  title="Click to edit note"
+                  onclick={() => startEditNote(note)}
+                >
+                  {note.text}
+                </button>
+              {/if}
+            </article>
+          {/each}
+        </div>
+      </section>
     {/if}
   </div>
 </section>
@@ -639,5 +776,153 @@
     justify-content: center;
     gap: 10px;
     margin-top: 6px;
+  }
+
+  /* General & Long-Term Project Notes Section */
+  .tasks-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .tasks-eyebrow {
+    color: var(--kf-ivory-soft);
+  }
+
+  .tasks-line {
+    background: linear-gradient(90deg, rgba(220, 162, 72, 0.38), transparent);
+  }
+
+  .notes-separator {
+    margin-top: 8px;
+  }
+
+  .notes-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .notes-eyebrow {
+    color: var(--kf-ochre);
+  }
+
+  .notes-line {
+    background: linear-gradient(90deg, rgba(246, 211, 136, 0.45), transparent);
+  }
+
+  .note-edit-input {
+    font-size: 13px;
+  }
+
+  .note-edit-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .notes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  .kf-note-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 11px 14px 13px;
+    border-radius: 14px;
+    border: 1px dashed rgba(246, 211, 136, 0.44);
+    background:
+      radial-gradient(ellipse at 0% 0%, rgba(220, 162, 72, calc(var(--kf-opacity) * 0.14 + 0.03)), transparent 64%),
+      linear-gradient(
+        160deg,
+        rgba(20, 30, 32, calc(var(--kf-opacity) * 0.84)) 0%,
+        rgba(10, 20, 22, calc(var(--kf-opacity) * 0.78)) 100%
+      );
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.22),
+      inset 0 1px 0 rgba(246, 211, 136, 0.14);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .kf-note-card:hover {
+    border-style: solid;
+    border-color: rgba(246, 211, 136, 0.72);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+  }
+
+  .note-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .note-glyph {
+    font-size: 13px;
+    color: var(--kf-ochre);
+    opacity: 0.85;
+  }
+
+  .note-card-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    opacity: 0.65;
+    transition: opacity 140ms ease;
+  }
+
+  .kf-note-card:hover .note-card-actions,
+  .kf-note-card:focus-within .note-card-actions {
+    opacity: 1;
+  }
+
+  .note-action-btn {
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(220, 162, 72, 0.36);
+    background: rgba(8, 22, 26, 0.6);
+    color: var(--kf-ivory-soft);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    cursor: pointer;
+    transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+  }
+
+  .note-action-btn:hover {
+    border-color: var(--kf-ochre);
+    color: var(--kf-ivory);
+    background: rgba(220, 162, 72, 0.2);
+  }
+
+  .note-action-btn.save {
+    border-color: var(--kf-cerulean);
+    color: #e6fbff;
+    background: rgba(24, 118, 132, 0.45);
+  }
+
+  .note-action-btn.danger:hover {
+    border-color: var(--kf-vermilion);
+    color: #ffcabd;
+    background: rgba(230, 93, 56, 0.22);
+  }
+
+  .note-text-btn {
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    color: var(--kf-ivory);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: left;
+    white-space: pre-wrap;
+    word-break: break-word;
+    cursor: pointer;
   }
 </style>

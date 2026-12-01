@@ -371,3 +371,49 @@ func (b *Board) NextReadyTask() (*Task, bool) {
 	}
 	return nil, false
 }
+
+// AddNote appends a new general/long-term note to the project board.
+func (b *Board) AddNote(text string) Note {
+	now := nowISO()
+	maxNum := 0
+	for _, n := range b.Notes {
+		if num := extractIDNumber(n.ID); num > maxNum {
+			maxNum = num
+		}
+	}
+	note := Note{
+		ID:      fmt.Sprintf("note-%d", maxNum+1),
+		Text:    strings.TrimSpace(text),
+		Created: now,
+		Updated: now,
+	}
+	b.Notes = append(b.Notes, note)
+	return note
+}
+
+// UpdateNote updates the text of an existing project note.
+func (b *Board) UpdateNote(noteID, text string) (Note, error) {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" {
+		return Note{}, fmt.Errorf("note text cannot be empty")
+	}
+	for i := range b.Notes {
+		if b.Notes[i].ID == noteID {
+			b.Notes[i].Text = trimmed
+			b.Notes[i].Updated = nowISO()
+			return b.Notes[i], nil
+		}
+	}
+	return Note{}, fmt.Errorf("note %q not found", noteID)
+}
+
+// DeleteNote removes a project note by ID.
+func (b *Board) DeleteNote(noteID string) error {
+	for i := range b.Notes {
+		if b.Notes[i].ID == noteID {
+			b.Notes = append(b.Notes[:i], b.Notes[i+1:]...)
+			return nil
+		}
+	}
+	return fmt.Errorf("note %q not found", noteID)
+}

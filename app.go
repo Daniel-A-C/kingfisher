@@ -744,6 +744,142 @@ func (a *App) DeleteTask(projectPath, taskID string) (*board.Board, error) {
 	return b, nil
 }
 
+// CaptureNoteResponse is returned after saving a general project note via Capture.
+type CaptureNoteResponse struct {
+	State       AppState   `json:"state"`
+	ProjectPath string     `json:"project_path"`
+	ProjectName string     `json:"project_name"`
+	Note        board.Note `json:"note"`
+}
+
+// CaptureNote saves a general long-term note to the active (or mentioned) project board.
+func (a *App) CaptureNote(rawContext, activeProjectPath string) (CaptureNoteResponse, error) {
+	text := strings.TrimSpace(rawContext)
+	if text == "" {
+		return CaptureNoteResponse{}, fmt.Errorf("note text cannot be empty")
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	var target *registry.ProjectEntry
+	lowerText := strings.ToLower(text)
+
+	// Prefer explicit project name/slug match if mentioned in the note, else active tab, else first project
+	for i := range a.reg.Projects {
+		p := &a.reg.Projects[i]
+		if !board.Exists(p.Path) {
+			continue
+		}
+		if p.Name != "" && strings.Contains(lowerText, strings.ToLower(p.Name)) {
+			target = p
+			break
+		}
+	}
+	if target == nil && activeProjectPath != "" {
+		for i := range a.reg.Projects {
+			p := &a.reg.Projects[i]
+			if p.Path == activeProjectPath && board.Exists(p.Path) {
+				target = p
+				break
+			}
+		}
+	}
+	if target == nil {
+		for i := range a.reg.Projects {
+			p := &a.reg.Projects[i]
+			if board.Exists(p.Path) {
+				target = p
+				break
+			}
+		}
+	}
+	if target == nil {
+		return CaptureNoteResponse{}, fmt.Errorf("no Kingfisher projects registered yet — open or initialize a folder first")
+	}
+
+	b, isOpen := a.boards[target.Path]
+	if !isOpen {
+		var err error
+		b, _, err = board.Load(target.Path)
+		if err != nil {
+			return CaptureNoteResponse{}, err
+		}
+	}
+
+	note := b.AddNote(text)
+	if err := a.saveBoardLocked(target.Path, b); err != nil {
+		return CaptureNoteResponse{}, err
+	}
+	if isOpen {
+		a.boards[target.Path] = b
+	}
+
+	return CaptureNoteResponse{
+		State:       a.snapshotLocked(),
+		ProjectPath: target.Path,
+		ProjectName: target.Name,
+		Note:        note,
+	}, nil
+}
+
+// AddNote appends a general note to an open project board.
+func (a *App) AddNote(projectPath, text string) (*board.Board, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return nil, fmt.Errorf("note text cannot be empty")
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	b, ok := a.boards[projectPath]
+	if !ok {
+		return nil, fmt.Errorf("project not loaded: %s", projectPath)
+	}
+	b.AddNote(text)
+	if err := a.saveBoardLocked(projectPath, b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// UpdateNote edits an existing general note on an open project board.
+func (a *App) UpdateNote(projectPath, noteID, text string) (*board.Board, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	b, ok := a.boards[projectPath]
+	if !ok {
+		return nil, fmt.Errorf("project not loaded: %s", projectPath)
+	}
+	if _, err := b.UpdateNote(noteID, text); err != nil {
+		return nil, err
+	}
+	if err := a.saveBoardLocked(projectPath, b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// DeleteNote removes a general note from an open project board.
+func (a *App) DeleteNote(projectPath, noteID string) (*board.Board, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	b, ok := a.boards[projectPath]
+	if !ok {
+		return nil, fmt.Errorf("project not loaded: %s", projectPath)
+	}
+	if err := b.DeleteNote(noteID); err != nil {
+		return nil, err
+	}
+	if err := a.saveBoardLocked(projectPath, b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
 // SetOpacity saves the user's stained-glass opacity preference (0.0 to 1.0).
 func (a *App) SetOpacity(opacity float64) registry.Preferences {
 	a.mu.Lock()

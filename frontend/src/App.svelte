@@ -13,6 +13,7 @@
   import type {
     AIConfig,
     AppState,
+    Note,
     Preferences,
     ProjectOverview,
     Task,
@@ -547,6 +548,59 @@
     }
   }
 
+  async function handleCaptureNote(rawContext: string) {
+    try {
+      const res = await api.captureNote(rawContext, appState.active_tab);
+      appState = res.state;
+      showToast(`❧ Note saved to ${res.project_name}`);
+    } catch (err) {
+      showToast(`Note capture failed: ${err}`);
+    }
+  }
+
+  async function handleUpdateNote(noteID: string, text: string) {
+    if (!appState.active_tab) return;
+    try {
+      const updated = await api.updateNote(appState.active_tab, noteID, text);
+      appState = {
+        ...appState,
+        boards: { ...appState.boards, [appState.active_tab]: updated },
+      };
+    } catch (err) {
+      showToast(`Failed to update note: ${err}`);
+    }
+  }
+
+  async function handleDeleteNote(noteID: string) {
+    if (!appState.active_tab) return;
+    try {
+      const updated = await api.deleteNote(appState.active_tab, noteID);
+      appState = {
+        ...appState,
+        boards: { ...appState.boards, [appState.active_tab]: updated },
+      };
+      showToast('Note removed');
+    } catch (err) {
+      showToast(`Failed to delete note: ${err}`);
+    }
+  }
+
+  async function handlePromoteNote(note: Note) {
+    if (!appState.active_tab) return;
+    try {
+      const res = await api.captureContext(note.text, appState.active_tab, 'ready');
+      appState = res.state;
+      const updated = await api.deleteNote(appState.active_tab, note.id);
+      appState = {
+        ...appState,
+        boards: { ...appState.boards, [appState.active_tab]: updated },
+      };
+      showToast('✦ Promoted note into a Kingfisher task');
+    } catch (err) {
+      showToast(`Failed to promote note: ${err}`);
+    }
+  }
+
   async function handleSaveAIConfig(cfg: AIConfig) {
     const prefs = await api.updateAIConfig(cfg);
     appState = { ...appState, preferences: prefs };
@@ -772,6 +826,9 @@
           captureColumn = 'ready';
           captureOpen = true;
         }}
+        onUpdateNote={handleUpdateNote}
+        onDeleteNote={handleDeleteNote}
+        onPromoteNote={handlePromoteNote}
       />
     {:else}
       <section class="empty-aviary">
@@ -863,6 +920,7 @@
     aiConfig={appState.preferences.ai}
     onClose={() => (captureOpen = false)}
     onCapture={handleCaptureTask}
+    onCaptureNote={handleCaptureNote}
     onSaveAIConfig={handleSaveAIConfig}
   />
 

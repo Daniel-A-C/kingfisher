@@ -15,9 +15,18 @@ const (
 
 // Board represents a single project's .kingfisher.yaml file.
 type Board struct {
-	Project ProjectMeta `yaml:"project" json:"project"`
-	Columns []Column    `yaml:"columns" json:"columns"`
-	Tasks   []Task      `yaml:"tasks"   json:"tasks"`
+	Project ProjectMeta `yaml:"project"         json:"project"`
+	Columns []Column    `yaml:"columns"         json:"columns"`
+	Tasks   []Task      `yaml:"tasks"           json:"tasks"`
+	Notes   []Note      `yaml:"notes,omitempty" json:"notes"`
+}
+
+// Note represents a general, long-term project note or theme not tied to a single ticket.
+type Note struct {
+	ID      string `yaml:"id"      json:"id"`
+	Text    string `yaml:"text"    json:"text"`
+	Created string `yaml:"created" json:"created"`
+	Updated string `yaml:"updated" json:"updated"`
 }
 
 // ProjectMeta holds project-level metadata and ticket ID sequencing.
@@ -129,6 +138,25 @@ func (b *Board) Validate() error {
 
 	if b.Tasks == nil {
 		b.Tasks = []Task{}
+	}
+	if b.Notes == nil {
+		b.Notes = []Note{}
+	}
+	seenNoteIDs := make(map[string]bool, len(b.Notes))
+	nextNoteNum := 1
+	for i := range b.Notes {
+		n := &b.Notes[i]
+		if num := extractIDNumber(n.ID); num >= nextNoteNum {
+			nextNoteNum = num + 1
+		}
+	}
+	for i := range b.Notes {
+		n := &b.Notes[i]
+		if strings.TrimSpace(n.ID) == "" || seenNoteIDs[n.ID] {
+			n.ID = fmt.Sprintf("note-%d", nextNoteNum)
+			nextNoteNum++
+		}
+		seenNoteIDs[n.ID] = true
 	}
 
 	maxNum := 0
