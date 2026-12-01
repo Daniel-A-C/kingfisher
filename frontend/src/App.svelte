@@ -7,6 +7,7 @@
     CORNER_RETRACT_MS,
     CORNER_REVEAL_ORIGIN,
     prefersReducedMotion,
+    runIrisAnimation,
     type CornerOrigin,
   } from './lib/cornerReveal';
   import { matchesBinding, resolveKeybindings } from './lib/keybindings';
@@ -93,7 +94,9 @@
   }
 
   let viewTransition = $state<ViewTransition | null>(null);
-  let transitionTimer: number | undefined;
+  let activePaneEl: HTMLElement | null = $state(null);
+  let retractPaneEl: HTMLElement | null = $state(null);
+  let arcSweepEl: HTMLElement | null = $state(null);
   let transitionSeq = 0;
 
   let activeBoard = $derived(
@@ -148,22 +151,27 @@
     document.documentElement.style.setProperty('--kf-opacity', String(val));
   }
 
-  async function refreshProjectOverviews() {
+  let overviewFetchPromise: Promise<void> | null = null;
+
+  function refreshProjectOverviews(): Promise<void> {
+    if (overviewFetchPromise) return overviewFetchPromise;
     overviewsLoading = true;
-    try {
-      projectOverviews = await api.getProjectOverviews();
-    } catch (err) {
-      showToast(`Could not load project telemetry: ${err}`);
-    } finally {
-      overviewsLoading = false;
-    }
+    overviewFetchPromise = api
+      .getProjectOverviews()
+      .then((list) => {
+        projectOverviews = list;
+      })
+      .catch((err) => {
+        showToast(`Could not load project telemetry: ${err}`);
+      })
+      .finally(() => {
+        overviewsLoading = false;
+        overviewFetchPromise = null;
+      });
+    return overviewFetchPromise;
   }
 
   function clearViewTransition() {
-    if (transitionTimer !== undefined) {
-      window.clearTimeout(transitionTimer);
-      transitionTimer = undefined;
-    }
     viewTransition = null;
   }
 
@@ -178,25 +186,41 @@
       clearViewTransition();
       return;
     }
-    if (transitionTimer !== undefined) window.clearTimeout(transitionTimer);
     transitionSeq += 1;
-    const id = transitionSeq;
-    viewTransition = { from, to, corner, direction, id };
-    const duration = direction === 'expand' ? CORNER_EXPAND_MS : CORNER_RETRACT_MS;
-    transitionTimer = window.setTimeout(() => {
-      if (viewTransition?.id === id) {
-        viewTransition = null;
-        transitionTimer = undefined;
-      }
-    }, duration + 40);
+    viewTransition = { from, to, corner, direction, id: transitionSeq };
   }
 
-  function openHomeMenu() {
+  $effect(() => {
+    const tr = viewTransition;
+    if (!tr) return;
+    const targetEl = tr.direction === 'expand' ? activePaneEl : retractPaneEl;
+    const durationMs = tr.direction === 'expand' ? CORNER_EXPAND_MS : CORNER_RETRACT_MS;
+    const trId = tr.id;
+    return runIrisAnimation({
+      targetEl,
+      arcEl: arcSweepEl,
+      direction: tr.direction,
+      durationMs,
+      onDone: () => {
+        if (viewTransition?.id === trId) {
+          viewTransition = null;
+        }
+      },
+    });
+  });
+
+  async function openHomeMenu() {
     const prev = currentView;
     selectedTaskID = null;
+    // On the very first open after startup, wait for the initial telemetry fetch
+    // so the corner wipe reveals the populated Home grid rather than a blank spinner.
+    if (projectOverviews.length === 0 && appState.projects.length > 0) {
+      await refreshProjectOverviews();
+    } else {
+      refreshProjectOverviews();
+    }
     homeOpen = true;
     startViewTransition(prev, 'home', 'tl', 'expand');
-    refreshProjectOverviews();
   }
 
   function closeHomeMenu() {
@@ -253,15 +277,9 @@
       .then((s) => {
         appState = s;
         applyOpacityVar(s.preferences.opacity);
-        if (!s.active_tab && s.projects.length > 0) {
+        if (s.projects.length > 0) {
+          // Warm project overviews immediately in background so first Home reveal is instant & populated
           refreshProjectOverviews();
-        } else if (s.projects.length > 0) {
-          // Warm project overviews in background so first Home Menu corner reveal is populated immediately
-          window.setTimeout(() => {
-            if (projectOverviews.length === 0) {
-              refreshProjectOverviews();
-            }
-          }, 800);
         }
         requestAnimationFrame(() => {
           triggerOpeningBreath('launch');
@@ -865,6 +883,7 @@
 
     <!-- Active view ALWAYS stays mounted in this single stable slot (never remounts when transition ends) -->
     <div
+      bind:this={activePaneEl}
       class="kf-view-pane kf-view-active"
       class:is-expanding={viewTransition?.direction === 'expand'}
       style={viewTransition?.direction === 'expand'
@@ -878,6 +897,7 @@
     {#if viewTransition && viewTransition.direction === 'retract'}
       {#key viewTransition.id}
         <div
+          bind:this={retractPaneEl}
           class="kf-view-pane kf-view-outgoing-over is-retracting"
           style="--kf-reveal-origin: {CORNER_REVEAL_ORIGIN[viewTransition.corner]}"
           aria-hidden="true"
@@ -891,6 +911,7 @@
     {#if viewTransition}
       {#key viewTransition.id}
         <div
+          bind:this={arcSweepEl}
           class="kf-corner-arc-sweep"
           class:is-expanding={viewTransition.direction === 'expand'}
           class:is-retracting={viewTransition.direction === 'retract'}

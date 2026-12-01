@@ -575,19 +575,18 @@ dialog.kf-dialog[open] {
   .kf-shell:not(.reduce-motion) .kf-view-pane.kf-view-active.is-expanding {
     -webkit-mask-image: radial-gradient(
       circle at var(--kf-reveal-origin, 46px 41px),
-      #000 max(0%, calc(var(--kf-iris-r) - 20%)),
-      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r) - 12%)),
-      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r) - 5%)),
-      transparent var(--kf-iris-r)
+      #000 max(0%, calc(var(--kf-iris-r, 0%) - 20%)),
+      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r, 0%) - 12%)),
+      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r, 0%) - 5%)),
+      transparent var(--kf-iris-r, 0%)
     );
     mask-image: radial-gradient(
       circle at var(--kf-reveal-origin, 46px 41px),
-      #000 max(0%, calc(var(--kf-iris-r) - 20%)),
-      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r) - 12%)),
-      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r) - 5%)),
-      transparent var(--kf-iris-r)
+      #000 max(0%, calc(var(--kf-iris-r, 0%) - 20%)),
+      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r, 0%) - 12%)),
+      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r, 0%) - 5%)),
+      transparent var(--kf-iris-r, 0%)
     );
-    animation: kfCornerIrisExpand 580ms cubic-bezier(0.25, 0.82, 0.25, 1) both;
   }
 
   .kf-shell:not(.reduce-motion) .kf-view-pane.kf-view-outgoing-under {
@@ -597,27 +596,18 @@ dialog.kf-dialog[open] {
   .kf-shell:not(.reduce-motion) .kf-view-pane.kf-view-outgoing-over.is-retracting {
     -webkit-mask-image: radial-gradient(
       circle at var(--kf-reveal-origin, 46px 41px),
-      #000 max(0%, calc(var(--kf-iris-r) - 20%)),
-      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r) - 12%)),
-      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r) - 5%)),
-      transparent var(--kf-iris-r)
+      #000 max(0%, calc(var(--kf-iris-r, 168%) - 20%)),
+      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r, 168%) - 12%)),
+      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r, 168%) - 5%)),
+      transparent var(--kf-iris-r, 168%)
     );
     mask-image: radial-gradient(
       circle at var(--kf-reveal-origin, 46px 41px),
-      #000 max(0%, calc(var(--kf-iris-r) - 20%)),
-      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r) - 12%)),
-      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r) - 5%)),
-      transparent var(--kf-iris-r)
+      #000 max(0%, calc(var(--kf-iris-r, 168%) - 20%)),
+      rgba(0, 0, 0, 0.76) max(0%, calc(var(--kf-iris-r, 168%) - 12%)),
+      rgba(0, 0, 0, 0.34) max(0%, calc(var(--kf-iris-r, 168%) - 5%)),
+      transparent var(--kf-iris-r, 168%)
     );
-    animation: kfCornerIrisRetract 475ms cubic-bezier(0.36, 0, 0.25, 1) both;
-  }
-
-  .kf-shell:not(.reduce-motion) .kf-corner-arc-sweep.is-expanding {
-    animation: kfCornerArcExpand 580ms cubic-bezier(0.25, 0.82, 0.25, 1) both;
-  }
-
-  .kf-shell:not(.reduce-motion) .kf-corner-arc-sweep.is-retracting {
-    animation: kfCornerArcRetract 475ms cubic-bezier(0.36, 0, 0.25, 1) both;
   }
 
   /* Corner-origin feathered radial reveal for top-right (Capture) & bottom-left (Settings) modals */
