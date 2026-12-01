@@ -9,6 +9,7 @@
     prefersReducedMotion,
     type CornerOrigin,
   } from './lib/cornerReveal';
+  import { matchesBinding, resolveKeybindings } from './lib/keybindings';
   import type {
     AIConfig,
     AppState,
@@ -302,10 +303,17 @@
           target.tagName === 'SELECT' ||
           target.isContentEditable);
 
-      // Cmd + , -> Settings & Accessibility
-      if (meta && !e.shiftKey && e.key === ',') {
+      const keys = resolveKeybindings(appState.preferences.keybindings);
+
+      // When Settings modal is open and user is recording a shortcut, let Settings handle the keydown
+      if (settingsOpen && !matchesBinding(e, keys.settings)) {
+        return;
+      }
+
+      // Settings & Accessibility (default ⌘,)
+      if (matchesBinding(e, keys.settings)) {
         e.preventDefault();
-        settingsOpen = true;
+        settingsOpen = !settingsOpen;
         return;
       }
 
@@ -328,20 +336,62 @@
         return;
       }
 
-      // Cmd + L -> Toggle Horta Conservatory Chronicle (Completed Work Sub-Window)
-      if (meta && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') {
+      // Toggle Horta Conservatory Chronicle (default ⌘L)
+      if (matchesBinding(e, keys.chronicle)) {
         e.preventDefault();
         toggleChronicle();
         return;
       }
 
-      // Cmd + 0 or Cmd + Shift + H -> Toggle Home Menu
+      // Toggle Home Menu (default ⌘0 or ⌘⇧H)
       if (
-        (meta && !e.shiftKey && !e.altKey && e.key === '0') ||
+        matchesBinding(e, keys.home) ||
         (meta && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h')
       ) {
         e.preventDefault();
         toggleHomeMenu();
+        return;
+      }
+
+      // Quick Project Switcher (default ⌘K or ⌘T)
+      if (
+        matchesBinding(e, keys.switcher) ||
+        (meta && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 't')
+      ) {
+        e.preventDefault();
+        switcherOpen = true;
+        return;
+      }
+
+      // Cycle stained-glass opacity presets (default ⌘⇧T)
+      if (matchesBinding(e, keys.cycle_opacity)) {
+        e.preventDefault();
+        const cur = appState.preferences.opacity;
+        const next = cur < 0.2 ? 0.55 : cur < 0.7 ? 0.85 : 0.0;
+        handleOpacityChange(next);
+        return;
+      }
+
+      // Project-Agnostic Capture (default ⌘N)
+      if (matchesBinding(e, keys.capture)) {
+        e.preventDefault();
+        if (appState.projects.length > 0) {
+          captureColumn = 'ready';
+          captureOpen = true;
+        } else {
+          switcherOpen = true;
+        }
+        return;
+      }
+
+      // Close current tab (default ⌘W)
+      if (matchesBinding(e, keys.close_tab)) {
+        e.preventDefault();
+        if (appState.active_tab) {
+          handleCloseTab(appState.active_tab);
+        } else {
+          api.hideWindow();
+        }
         return;
       }
 
@@ -354,45 +404,6 @@
         const idx = num === 9 ? tabs.length - 1 : num - 1;
         if (idx >= 0 && idx < tabs.length) {
           handleSelectTab(tabs[idx]);
-        }
-        return;
-      }
-
-      // Cmd + K or Cmd + T -> Quick Project Switcher
-      if (meta && !e.shiftKey && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 't')) {
-        e.preventDefault();
-        switcherOpen = true;
-        return;
-      }
-
-      // Cmd + Shift + T -> Cycle stained-glass opacity presets
-      if (meta && e.shiftKey && e.key.toLowerCase() === 't') {
-        e.preventDefault();
-        const cur = appState.preferences.opacity;
-        const next = cur < 0.2 ? 0.55 : cur < 0.7 ? 0.85 : 0.0;
-        handleOpacityChange(next);
-        return;
-      }
-
-      // Cmd + N -> Project-Agnostic Capture
-      if (meta && !e.shiftKey && e.key.toLowerCase() === 'n') {
-        e.preventDefault();
-        if (appState.projects.length > 0) {
-          captureColumn = 'ready';
-          captureOpen = true;
-        } else {
-          switcherOpen = true;
-        }
-        return;
-      }
-
-      // Cmd + W -> Close current tab (or hide if none)
-      if (meta && !e.shiftKey && e.key.toLowerCase() === 'w') {
-        e.preventDefault();
-        if (appState.active_tab) {
-          handleCloseTab(appState.active_tab);
-        } else {
-          api.hideWindow();
         }
         return;
       }

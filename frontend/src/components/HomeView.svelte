@@ -145,43 +145,131 @@
     return `${Math.floor(diffMo / 12)}y ago`;
   }
 
+  const sortOptions: { id: SortMode; label: string }[] = [
+    { id: 'recent', label: 'Recent' },
+    { id: 'tasks', label: 'Tasks' },
+    { id: 'lines', label: 'Lines' },
+    { id: 'size', label: 'Size' },
+    { id: 'commits', label: 'Commits' },
+    { id: 'name', label: 'A–Z' },
+  ];
+
   function compactPath(fullPath: string): string {
     return fullPath.replace(/^\/Users\/[^/]+/, '~');
   }
 </script>
 
 <section class="home-view kf-scroll">
-  <!-- Ornate Art Nouveau Sunburst Header Banner -->
+  <!-- Lavishly Ornate Symmetrical Art Nouveau "The Grand Aviary" Pediment -->
   <header class="home-banner">
-    <div class="banner-title-block">
-      <div class="banner-eyebrow">
-        <span aria-hidden="true">❧</span>
-        <span>PROJECT ATLAS &amp; GIT TELEMETRY</span>
-        <span aria-hidden="true">☙</span>
-      </div>
-      <h1 class="home-title">The Grand Aviary</h1>
-      <p class="home-subtitle">
-        Overview of your registered repositories, live task queues, codebase size, and language makeup.
-      </p>
-    </div>
+    <svg
+      class="aviary-ornament-svg"
+      viewBox="0 0 960 116"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id="aviarySunburst" cx="50%" cy="54%" r="46%">
+          <stop offset="0%" stop-color="rgba(246, 211, 136, 0.24)" />
+          <stop offset="42%" stop-color="rgba(150, 38, 48, 0.22)" />
+          <stop offset="76%" stop-color="rgba(30, 168, 184, 0.12)" />
+          <stop offset="100%" stop-color="transparent" />
+        </radialGradient>
+        <linearGradient id="aviaryGoldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="rgba(220, 162, 72, 0.25)" />
+          <stop offset="22%" stop-color="#e2ab50" />
+          <stop offset="50%" stop-color="#fff0c2" />
+          <stop offset="78%" stop-color="#e2ab50" />
+          <stop offset="100%" stop-color="rgba(220, 162, 72, 0.25)" />
+        </linearGradient>
+      </defs>
 
-    <div class="banner-actions">
-      {#if hasActiveTab}
-        <button type="button" class="kf-btn" onclick={onReturnToBoard} title="Return to active board (⌘0)">
-          ← Active Board
-          <span class="kf-kbd">⌘0</span>
-        </button>
-      {/if}
-      <button type="button" class="kf-btn" onclick={onRefresh} disabled={loading}>
-        {loading ? '◌ Scanning…' : '↻ Refresh'}
-      </button>
-      <button type="button" class="kf-btn" onclick={onInitFolder}>
-        + Init Folder
-      </button>
-      <button type="button" class="kf-btn kf-btn-primary" onclick={onQuickCapture}>
-        ✦ Capture <span class="kf-kbd">⌘N</span>
-      </button>
-    </div>
+      <!-- Warm stained-glass sunburst halo behind the centered title -->
+      <ellipse cx="480" cy="60" rx="340" ry="52" fill="url(#aviarySunburst)" />
+
+      <!-- Outer gilded lancet/omega architectural frame -->
+      <path
+        d="M18 98 C18 32, 86 12, 220 14 C340 16, 412 22, 480 6 C548 22, 620 16, 740 14 C874 12, 942 32, 942 98"
+        fill="none"
+        stroke="url(#aviaryGoldGrad)"
+        stroke-width="1.9"
+        stroke-linecap="round"
+      />
+      <!-- Secondary crimson leaded fillet -->
+      <path
+        d="M34 102 C38 44, 102 22, 232 24 C346 26, 418 30, 480 15 C542 30, 614 26, 728 24 C858 22, 922 44, 926 102"
+        fill="none"
+        stroke="rgba(150, 38, 48, 0.72)"
+        stroke-width="1.3"
+      />
+
+      <!-- Symmetrical Horta whiplash side scrolls & cerulean tendrils -->
+      <path
+        d="M28 58 C78 26, 134 86, 198 58 C236 42, 258 58, 286 58"
+        fill="none"
+        stroke="url(#aviaryGoldGrad)"
+        stroke-width="1.5"
+        stroke-linecap="round"
+      />
+      <path
+        d="M932 58 C882 26, 826 86, 762 58 C724 42, 702 58, 674 58"
+        fill="none"
+        stroke="url(#aviaryGoldGrad)"
+        stroke-width="1.5"
+        stroke-linecap="round"
+      />
+      <path
+        d="M54 78 C110 92, 168 38, 234 74 C258 86, 282 78, 306 72"
+        fill="none"
+        stroke="rgba(70, 217, 236, 0.62)"
+        stroke-width="1.15"
+        stroke-linecap="round"
+      />
+      <path
+        d="M906 78 C850 92, 792 38, 726 74 C702 86, 678 78, 654 72"
+        fill="none"
+        stroke="rgba(70, 217, 236, 0.62)"
+        stroke-width="1.15"
+        stroke-linecap="round"
+      />
+
+      <!-- Twin flanking Art Nouveau botanical lotus medallions -->
+      <g>
+        <path d="M126 58 Q 148 42, 170 58 Q 148 74, 126 58 Z" fill="rgba(150, 38, 48, 0.45)" stroke="#f6d388" stroke-width="1.1" />
+        <circle cx="148" cy="58" r="4.5" fill="#46d9ec" stroke="#fff0c2" stroke-width="1" />
+        <circle cx="96" cy="58" r="2.2" fill="#f6d388" />
+        <circle cx="204" cy="58" r="2.2" fill="#f6d388" />
+      </g>
+      <g>
+        <path d="M790 58 Q 812 42, 834 58 Q 812 74, 790 58 Z" fill="rgba(150, 38, 48, 0.45)" stroke="#f6d388" stroke-width="1.1" />
+        <circle cx="812" cy="58" r="4.5" fill="#46d9ec" stroke="#fff0c2" stroke-width="1" />
+        <circle cx="864" cy="58" r="2.2" fill="#f6d388" />
+        <circle cx="756" cy="58" r="2.2" fill="#f6d388" />
+      </g>
+
+      <!-- Top-center crown lotus & cerulean cabochon -->
+      <path
+        d="M452 18 Q 480 3, 508 18 Q 480 28, 452 18 Z"
+        fill="rgba(14, 48, 54, 0.92)"
+        stroke="#fff0c2"
+        stroke-width="1.2"
+      />
+      <circle cx="480" cy="17" r="4.2" fill="#46d9ec" stroke="#fff0c2" stroke-width="1.1" />
+      <circle cx="436" cy="20" r="1.8" fill="#f6d388" />
+      <circle cx="524" cy="20" r="1.8" fill="#f6d388" />
+
+      <!-- Lower gilded filigree cradle beneath the title -->
+      <path
+        d="M150 100 C270 112, 390 96, 480 108 C570 96, 690 112, 810 100"
+        fill="none"
+        stroke="url(#aviaryGoldGrad)"
+        stroke-width="1.35"
+        stroke-linecap="round"
+      />
+      <circle cx="480" cy="106" r="3" fill="#f6d388" stroke="#962630" stroke-width="1" />
+    </svg>
+
+    <h1 class="home-title">The Grand Aviary</h1>
   </header>
 
   <!-- Aggregate Stained-Glass Medallion Summary Strip -->
@@ -214,7 +302,7 @@
     </div>
   </dl>
 
-  <!-- Filter & Sort Controls -->
+  <!-- Filter, Ornate Sort Strip & Compact Actions -->
   <div class="home-toolbar">
     <div class="search-field">
       <label for="home-search" class="visually-hidden">Filter projects by name, prefix, branch, or language</label>
@@ -227,16 +315,40 @@
       />
     </div>
 
-    <div class="sort-field">
-      <label for="home-sort" class="sort-label">Order</label>
-      <select id="home-sort" class="kf-select home-sort-select" bind:value={sortMode}>
-        <option value="recent">Recent Activity</option>
-        <option value="tasks">Active &amp; Ready Tasks</option>
-        <option value="lines">Lines of Code</option>
-        <option value="size">Codebase Size</option>
-        <option value="commits">Commit Count</option>
-        <option value="name">Name (A–Z)</option>
-      </select>
+    <div class="sort-jewel-bar" role="group" aria-label="Sort projects">
+      {#each sortOptions as opt (opt.id)}
+        <button
+          type="button"
+          class="sort-pill"
+          class:active={sortMode === opt.id}
+          aria-pressed={sortMode === opt.id}
+          onclick={() => (sortMode = opt.id)}
+        >
+          {opt.label}
+        </button>
+      {/each}
+    </div>
+
+    <div class="toolbar-icons">
+      <button
+        type="button"
+        class="kf-icon-pill"
+        onclick={onRefresh}
+        disabled={loading}
+        title="Rescan projects & Git telemetry"
+        aria-label="Rescan projects"
+      >
+        {loading ? '◌' : '↻'}
+      </button>
+      <button
+        type="button"
+        class="kf-icon-pill"
+        onclick={onInitFolder}
+        title="Initialize a project folder"
+        aria-label="Initialize a project folder"
+      >
+        +
+      </button>
     </div>
   </div>
 
@@ -423,64 +535,51 @@
   }
 
   .home-banner {
+    position: relative;
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 16px;
-    padding: 20px 24px;
-    border-radius: 24px 24px 16px 16px;
+    align-items: center;
+    justify-content: center;
+    min-height: 98px;
+    padding: 24px 32px;
+    border-radius: 36px 36px 20px 20px;
     border: 1.5px solid var(--kf-lead-gold-bright);
     background:
-      radial-gradient(ellipse at 18% 0%, rgba(70, 217, 236, 0.2), transparent 55%),
-      radial-gradient(ellipse at 82% 100%, rgba(220, 162, 72, 0.16), transparent 55%),
+      radial-gradient(ellipse at 50% 0%, rgba(246, 211, 136, 0.2), transparent 58%),
+      radial-gradient(ellipse at 16% 50%, rgba(30, 168, 184, 0.16), transparent 48%),
+      radial-gradient(ellipse at 84% 50%, rgba(150, 38, 48, 0.18), transparent 48%),
       linear-gradient(
         180deg,
-        rgba(14, 42, 44, calc(var(--kf-opacity) * 0.88)) 0%,
-        rgba(8, 22, 23, calc(var(--kf-opacity) * 0.82)) 100%
+        rgba(14, 42, 46, calc(var(--kf-opacity) * 0.9)) 0%,
+        rgba(7, 20, 24, calc(var(--kf-opacity) * 0.84)) 100%
       );
     box-shadow:
-      0 14px 36px rgba(0, 0, 0, 0.34),
-      inset 0 0 0 3px rgba(220, 162, 72, 0.12),
-      inset 0 1px 0 rgba(246, 211, 136, 0.44);
+      0 14px 38px rgba(0, 0, 0, 0.36),
+      inset 0 0 0 3px rgba(220, 162, 72, 0.14),
+      inset 0 1px 0 rgba(255, 240, 194, 0.5);
+    overflow: hidden;
   }
 
-  .banner-title-block {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .banner-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.2em;
-    color: var(--kf-cerulean);
+  .aviary-ornament-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
   }
 
   .home-title {
+    position: relative;
+    z-index: 2;
     margin: 0;
+    text-align: center;
     font-family: var(--font-display);
-    font-size: 28px;
+    font-size: clamp(26px, 3.2vw, 34px);
     font-weight: 600;
-    letter-spacing: 0.1em;
-    color: var(--kf-ochre);
-  }
-
-  .home-subtitle {
-    margin: 0;
-    font-size: 13px;
-    color: var(--kf-ivory-soft);
-  }
-
-  .banner-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
+    letter-spacing: 0.16em;
+    color: #fff2ce;
+    text-shadow:
+      0 2px 10px rgba(0, 0, 0, 0.78),
+      0 0 22px rgba(246, 211, 136, 0.32);
   }
 
   /* Summary Medallions */
@@ -547,26 +646,82 @@
     padding: 8px 16px;
   }
 
-  .sort-field {
+  .sort-jewel-bar {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-  }
-
-  .sort-label {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--kf-ivory-dim);
-  }
-
-  .home-sort-select {
-    width: auto;
-    min-width: 170px;
+    gap: 2px;
+    padding: 3px;
     border-radius: 999px;
-    padding: 7px 14px;
+    border: 1px solid rgba(220, 162, 72, 0.48);
+    background: linear-gradient(
+      180deg,
+      rgba(12, 34, 38, calc(var(--kf-opacity) * 0.86 + 0.12)) 0%,
+      rgba(6, 17, 20, calc(var(--kf-opacity) * 0.84 + 0.1)) 100%
+    );
+    box-shadow: inset 0 1px 0 rgba(246, 211, 136, 0.2);
+  }
+
+  .sort-pill {
+    padding: 5px 11px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--kf-ivory-dim);
+    font-family: var(--font-display);
+    font-size: 12px;
+    letter-spacing: 0.06em;
     cursor: pointer;
+    transition:
+      color 140ms ease,
+      background 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  .sort-pill:hover {
+    color: var(--kf-ochre);
+    background: rgba(220, 162, 72, 0.14);
+  }
+
+  .sort-pill.active {
+    color: #e6fbff;
+    border-color: rgba(70, 217, 236, 0.72);
+    background: linear-gradient(135deg, rgba(24, 118, 132, 0.72), rgba(10, 42, 48, 0.9));
+    box-shadow:
+      0 0 10px rgba(70, 217, 236, 0.25),
+      inset 0 1px 0 rgba(180, 246, 255, 0.38);
+  }
+
+  .toolbar-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .kf-icon-pill {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1px solid rgba(220, 162, 72, 0.48);
+    background: rgba(10, 28, 32, calc(var(--kf-opacity) * 0.8 + 0.14));
+    color: var(--kf-ochre);
+    font-size: 15px;
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  }
+
+  .kf-icon-pill:hover:not(:disabled) {
+    border-color: var(--kf-cerulean);
+    color: #e6fbff;
+    background: rgba(24, 118, 132, 0.38);
+  }
+
+  .kf-icon-pill:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
 
   /* Project Grid */

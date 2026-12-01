@@ -98,6 +98,7 @@ export interface Preferences {
   reduce_motion: boolean;
   show_header_opacity?: boolean;
   scan_dirs: string[];
+  keybindings?: Record<string, string>;
   ai: AIConfig;
 }
 

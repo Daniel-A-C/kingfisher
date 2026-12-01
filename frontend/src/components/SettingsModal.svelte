@@ -4,6 +4,14 @@
   import type { AIStatus, Preferences } from '../lib/types';
   import { attachLightDismissFallback } from '../lib/dialog';
   import { MODAL_RETRACT_MS, prefersReducedMotion } from '../lib/cornerReveal';
+  import {
+    DEFAULT_KEYBINDINGS,
+    SHORTCUT_CATALOG,
+    eventToBinding,
+    formatBinding,
+    resolveKeybindings,
+    type ShortcutAction,
+  } from '../lib/keybindings';
 
   interface Props {
     open: boolean;
@@ -30,6 +38,8 @@
   let aiProvider = $state('ollama');
   let aiEndpoint = $state('http://127.0.0.1:11434');
   let aiModel = $state('qwen2.5:1.5b');
+  let keybindings = $state<Record<ShortcutAction, string>>({ ...DEFAULT_KEYBINDINGS });
+  let recordingAction = $state<ShortcutAction | null>(null);
   let saving = $state(false);
   let initialOpacity = 0.35;
   let initialBlur = 0.25;
@@ -83,6 +93,8 @@
       aiProvider = preferences.ai?.provider || 'ollama';
       aiEndpoint = preferences.ai?.endpoint || 'http://127.0.0.1:11434';
       aiModel = preferences.ai?.model || 'qwen2.5:1.5b';
+      keybindings = resolveKeybindings(preferences.keybindings);
+      recordingAction = null;
       dialogEl.showModal();
       api
         .getAIStatus()
@@ -132,6 +144,25 @@
     onLivePreview({ reduce_motion: val });
   }
 
+  function handleShortcutKeyDown(e: KeyboardEvent) {
+    if (!recordingAction) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      recordingAction = null;
+      return;
+    }
+    const combo = eventToBinding(e);
+    if (!combo) return;
+    keybindings = { ...keybindings, [recordingAction]: combo };
+    recordingAction = null;
+  }
+
+  function resetKeybindings() {
+    keybindings = { ...DEFAULT_KEYBINDINGS };
+    recordingAction = null;
+  }
+
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
     saving = true;
@@ -147,6 +178,7 @@
         reduce_motion: reduceMotion,
         show_header_opacity: false,
         scan_dirs,
+        keybindings: { ...keybindings },
         ai: {
           enabled: aiEnabled,
           provider: aiProvider,
@@ -378,6 +410,47 @@
         </label>
       </section>
 
+      <!-- Keyboard Shortcuts -->
+      <section class="settings-section">
+        <div class="section-head-row">
+          <h2 class="section-heading">⌘ Keyboard Shortcuts</h2>
+          <button type="button" class="kf-btn reset-keys-btn" onclick={resetKeybindings}>
+            ↺ Reset Defaults
+          </button>
+        </div>
+        <p class="shortcut-help">
+          Click any shortcut below and press a modifier + key combination (e.g. ⌘N, ⌘⇧H). Press Esc to cancel.
+        </p>
+        <div class="shortcut-list">
+          {#each SHORTCUT_CATALOG as item (item.action)}
+            {@const isRec = recordingAction === item.action}
+            <div class="shortcut-row">
+              <div class="shortcut-meta">
+                <span class="shortcut-name">{item.label}</span>
+                <span class="shortcut-desc">{item.description}</span>
+              </div>
+              <button
+                type="button"
+                class="shortcut-capture-btn"
+                class:is-recording={isRec}
+                onclick={() => (recordingAction = isRec ? null : item.action)}
+                onkeydown={handleShortcutKeyDown}
+                onblur={() => {
+                  if (recordingAction === item.action) recordingAction = null;
+                }}
+                title="Click to rebind {item.label}"
+              >
+                {#if isRec}
+                  Press keys…
+                {:else}
+                  {formatBinding(keybindings[item.action])}
+                {/if}
+              </button>
+            </div>
+          {/each}
+        </div>
+      </section>
+
       <!-- Project Auto-Discovery -->
       <section class="settings-section">
         <h2 class="section-heading">❀ Project Discovery Directories</h2>
@@ -394,7 +467,10 @@
     </div>
 
     <footer class="modal-footer">
-      <span class="shortcut-note"><span class="kf-kbd">⌘,</span> Settings · <span class="kf-kbd">⌘⇧T</span> Cycle Glass</span>
+      <span class="shortcut-note">
+        <span class="kf-kbd">{formatBinding(keybindings.settings)}</span> Settings ·
+        <span class="kf-kbd">{formatBinding(keybindings.cycle_opacity)}</span> Cycle Glass
+      </span>
       <div class="footer-actions">
         <button type="button" class="kf-btn" onclick={requestAnimatedClose}>Close</button>
         <button type="submit" class="kf-btn kf-btn-primary" disabled={saving}>
@@ -446,6 +522,89 @@
     gap: 18px;
     padding: 16px 22px;
     overflow-y: auto;
+  }
+
+  .section-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .reset-keys-btn {
+    padding: 3px 10px;
+    font-size: 11px;
+  }
+
+  .shortcut-help {
+    margin: -4px 0 0;
+    font-size: 11.5px;
+    color: var(--kf-ivory-dim);
+    line-height: 1.4;
+  }
+
+  .shortcut-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .shortcut-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(220, 162, 72, 0.24);
+    background: rgba(6, 17, 18, 0.56);
+  }
+
+  .shortcut-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .shortcut-name {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--kf-ivory);
+  }
+
+  .shortcut-desc {
+    font-size: 11px;
+    color: var(--kf-ivory-dim);
+  }
+
+  .shortcut-capture-btn {
+    flex-shrink: 0;
+    min-width: 84px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(220, 162, 72, 0.55);
+    background: rgba(12, 34, 38, 0.84);
+    color: var(--kf-ochre);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease, color 140ms ease;
+  }
+
+  .shortcut-capture-btn:hover {
+    border-color: var(--kf-ochre);
+    color: #fff6df;
+    background: rgba(24, 58, 64, 0.9);
+  }
+
+  .shortcut-capture-btn.is-recording {
+    border-color: var(--kf-cerulean);
+    background: rgba(24, 118, 132, 0.42);
+    color: #e6fbff;
+    box-shadow: 0 0 12px rgba(70, 217, 236, 0.4);
   }
 
   .settings-section {

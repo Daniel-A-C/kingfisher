@@ -24,15 +24,16 @@ type ProjectEntry struct {
 	Pinned     bool   `json:"pinned"`
 }
 
-// Preferences holds global UI, accessibility, auto-discovery, and local AI capture settings.
+// Preferences holds global UI, accessibility, auto-discovery, keybindings, and local AI capture settings.
 type Preferences struct {
-	Opacity           float64        `json:"opacity"`
-	Blur              float64        `json:"blur"`
-	HighContrast      bool           `json:"high_contrast"`
-	ReduceMotion      bool           `json:"reduce_motion"`
-	ShowHeaderOpacity *bool          `json:"show_header_opacity,omitempty"`
-	ScanDirs          []string       `json:"scan_dirs"`
-	AI                capture.Config `json:"ai"`
+	Opacity           float64           `json:"opacity"`
+	Blur              float64           `json:"blur"`
+	HighContrast      bool              `json:"high_contrast"`
+	ReduceMotion      bool              `json:"reduce_motion"`
+	ShowHeaderOpacity *bool             `json:"show_header_opacity,omitempty"`
+	ScanDirs          []string          `json:"scan_dirs"`
+	Keybindings       map[string]string `json:"keybindings,omitempty"`
+	AI                capture.Config    `json:"ai"`
 }
 
 // Registry stores known project paths, open tab order, and user preferences.
@@ -345,20 +346,23 @@ func (r *Registry) ScanProjects() []ProjectEntry {
 		"target": true, ".venv": true, "vendor": true, ".next": true,
 	}
 
+	scanRoots := make(map[string]bool, len(dirs))
 	var discovered []string
 	for _, rawDir := range dirs {
 		root := ExpandHome(rawDir)
+		if absRoot, absErr := filepath.Abs(root); absErr == nil {
+			root = absRoot
+		} else {
+			root = filepath.Clean(root)
+		}
+		scanRoots[root] = true
+
 		info, err := os.Stat(root)
 		if err != nil || !info.IsDir() {
 			continue
 		}
 
-		// Depth 0
-		if board.Exists(root) {
-			discovered = append(discovered, root)
-		}
-
-		// Depth 1 & 2
+		// Depth 1 & 2 (never register the scan container root itself as a project)
 		entries, err := os.ReadDir(root)
 		if err != nil {
 			continue
@@ -387,6 +391,36 @@ func (r *Registry) ScanProjects() []ProjectEntry {
 			}
 		}
 	}
+
+	// Prune stale entries (missing .kingfisher.yaml or scan container root folders)
+	r.mu.Lock()
+	kept := make([]ProjectEntry, 0, len(r.Projects))
+	keptSet := make(map[string]bool, len(r.Projects))
+	for _, p := range r.Projects {
+		if scanRoots[p.Path] || !board.Exists(p.Path) {
+			continue
+		}
+		kept = append(kept, p)
+		keptSet[p.Path] = true
+	}
+	r.Projects = kept
+	if len(r.OpenTabs) > 0 {
+		validTabs := make([]string, 0, len(r.OpenTabs))
+		for _, t := range r.OpenTabs {
+			if keptSet[t] {
+				validTabs = append(validTabs, t)
+			}
+		}
+		r.OpenTabs = validTabs
+		if r.ActiveTab != "" && !keptSet[r.ActiveTab] {
+			if len(validTabs) > 0 {
+				r.ActiveTab = validTabs[0]
+			} else {
+				r.ActiveTab = ""
+			}
+		}
+	}
+	r.mu.Unlock()
 
 	var added []ProjectEntry
 	for _, dir := range discovered {

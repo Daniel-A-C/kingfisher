@@ -63,12 +63,6 @@
   onDestroy(() => {
     if (flapTimer !== undefined) window.clearTimeout(flapTimer);
   });
-
-  function shortcutHint(idx: number, total: number): string {
-    if (idx < 8) return `⌘${idx + 1}`;
-    if (idx === total - 1) return "⌘9";
-    return "";
-  }
 </script>
 
 <header class="kf-header" style="--wails-draggable: drag">
@@ -415,54 +409,49 @@
     aria-label="Project tabs"
     style="--wails-draggable: no-drag"
   >
-    {#each openTabs as path, i (path)}
-      {@const info = tabLabel(path)}
-      {@const isActive = !homeActive && path === activeTab}
-      {@const hint = shortcutHint(i, openTabs.length)}
-      <div class="kf-tab" class:active={isActive}>
-        {#if isActive}
-          <svg
-            class="tab-crown"
-            viewBox="0 0 120 8"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M4 7 Q 60 -2, 116 7"
-              fill="none"
-              stroke="#f6d388"
-              stroke-width="1.3"
-            />
-            <circle cx="60" cy="2.5" r="2" fill="#46d9ec" />
-          </svg>
-        {/if}
-        <button
-          type="button"
-          class="tab-select"
-          onclick={() => onSelectTab(path)}
-          title={path}
-        >
-          <span class="tab-prefix">{info.prefix}</span>
-          <span class="tab-title">{info.name}</span>
-          {#if info.activeCount > 0}
-            <span class="tab-flight" title="{info.activeCount} in flight"
-              >❧ {info.activeCount}</span
+      {#each openTabs as path (path)}
+        {@const info = tabLabel(path)}
+        {@const isActive = !homeActive && path === activeTab}
+        <div class="kf-tab" class:active={isActive}>
+          {#if isActive}
+            <svg
+              class="tab-crown"
+              viewBox="0 0 120 8"
+              preserveAspectRatio="none"
+              aria-hidden="true"
             >
+              <path
+                d="M4 7 Q 60 -2, 116 7"
+                fill="none"
+                stroke="#f6d388"
+                stroke-width="1.3"
+              />
+              <circle cx="60" cy="2.5" r="2" fill="#46d9ec" />
+            </svg>
           {/if}
-          {#if hint}
-            <span class="tab-hint">{hint}</span>
-          {/if}
-        </button>
-        <button
-          type="button"
-          class="tab-close"
-          aria-label="Close {info.name} tab"
-          onclick={() => onCloseTab(path)}
-        >
-          ×
-        </button>
-      </div>
-    {/each}
+          <button
+            type="button"
+            class="tab-select"
+            onclick={() => onSelectTab(path)}
+            title={path}
+          >
+            <span class="tab-title">{info.name}</span>
+            {#if info.activeCount > 0}
+              <span class="tab-flight" title="{info.activeCount} in flight"
+                >❧ {info.activeCount}</span
+              >
+            {/if}
+          </button>
+          <button
+            type="button"
+            class="tab-close"
+            aria-label="Close {info.name} tab"
+            onclick={() => onCloseTab(path)}
+          >
+            ×
+          </button>
+        </div>
+      {/each}
 
     <button
       type="button"
@@ -740,7 +729,6 @@
       </svg>
       <span class="corner-ribbon capture-ribbon">
         <span>CAPTURE</span>
-        <span class="ribbon-kbd" aria-hidden="true">⌘N</span>
         <span class="visually-hidden"> new task</span>
       </span>
     </button>
@@ -1162,14 +1150,6 @@
     color: #c8f6fc;
   }
 
-  .ribbon-kbd {
-    font-family: var(--font-mono);
-    font-size: 7.5px;
-    letter-spacing: 0;
-    color: var(--kf-ochre);
-    opacity: 0.88;
-  }
-
   .kf-tabs {
     display: flex;
     align-items: flex-end;
@@ -1237,22 +1217,6 @@
     font-size: 12.5px;
   }
 
-  .tab-prefix {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    color: var(--kf-ochre);
-    padding: 1px 6px;
-    border-radius: 999px;
-    border: 1px solid rgba(220, 162, 72, 0.45);
-    background: rgba(220, 162, 72, 0.14);
-  }
-
-  .kf-tab.active .tab-prefix {
-    border-color: rgba(70, 217, 236, 0.65);
-    color: #b7f5fd;
-    background: rgba(70, 217, 236, 0.16);
-  }
-
   .tab-title {
     font-family: var(--font-display);
     font-size: 14px;
@@ -1267,13 +1231,6 @@
     font-size: 11px;
     color: var(--kf-cerulean);
     font-family: var(--font-mono);
-  }
-
-  .tab-hint {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    color: var(--kf-ivory-dim);
-    opacity: 0.85;
   }
 
   .tab-close {

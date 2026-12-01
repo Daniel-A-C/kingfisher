@@ -133,7 +133,6 @@
   >
     <span class="corner-ribbon settings-ribbon">
       <span>SETTINGS</span>
-      <span class="ribbon-kbd" aria-hidden="true">⌘,</span>
     </span>
     <svg
       class="corner-medallion-svg"
@@ -383,7 +382,6 @@
           <span class="ribbon-count" aria-label="{doneCount} completed">{doneCount}</span>
         {/if}
       {/if}
-      <span class="ribbon-kbd" aria-hidden="true">⌘L</span>
     </span>
     <svg
       class="corner-medallion-svg"
@@ -817,13 +815,5 @@
     background: rgba(150, 38, 48, 0.72);
     border: 1px solid rgba(246, 211, 136, 0.55);
     color: #fff2cf;
-  }
-
-  .ribbon-kbd {
-    font-family: var(--font-mono);
-    font-size: 7.5px;
-    letter-spacing: 0;
-    color: var(--kf-ochre);
-    opacity: 0.88;
   }
 </style>
