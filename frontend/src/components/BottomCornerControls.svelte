@@ -378,9 +378,6 @@
         <span>TASKS</span>
       {:else}
         <span>CHRONICLE</span>
-        {#if hasActiveBoard && doneCount > 0}
-          <span class="ribbon-count" aria-label="{doneCount} completed">{doneCount}</span>
-        {/if}
       {/if}
     </span>
     <svg
@@ -804,16 +801,5 @@
   .chronicle-ribbon {
     border-color: rgba(70, 217, 236, 0.62);
     color: #c8f6fc;
-  }
-
-  .ribbon-count {
-    font-family: var(--font-mono);
-    font-size: 7.5px;
-    letter-spacing: 0;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: rgba(150, 38, 48, 0.72);
-    border: 1px solid rgba(246, 211, 136, 0.55);
-    color: #fff2cf;
   }
 </style>

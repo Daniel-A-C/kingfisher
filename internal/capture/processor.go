@@ -639,12 +639,13 @@ func buildBatchPrompt(rawContext string, projects []ProjectContext, defaultProje
 		projLines = append(projLines, line)
 	}
 
-	sys := fmt.Sprintf(`You are a fast, precise project-routing and task-triage assistant for Kingfisher.
+	sys := fmt.Sprintf(`You are a fast, precise project-routing and task-triage assistant.
+Current active project (default): "%s"
 Available projects:
 %s
 
 Rules:
-1. Route EACH task to the matching project's "slug" based on the user's text. If a task does not mention a specific project, assign it to the default project "%s".
+1. Only route a task to a DIFFERENT project if the user's text explicitly mentions that project by name, slug, or prefix. Otherwise ALWAYS assign it to the current active project "%s".
 2. If the user describes MULTIPLE distinct tasks, bugs, or ideas (for the same project or different projects), split them into separate objects in the "items" array. If it is one task with supporting details, return 1 object in "items".
 3. For each item, also include "raw_excerpt": the exact verbatim portion of the user's original message that corresponds to that ticket (copy it word-for-word without rewriting or omitting details).
 4. Return ONLY valid JSON with this exact shape:
@@ -660,7 +661,7 @@ Rules:
       "raw_excerpt": "<verbatim portion of the user's original message for this ticket>"
     }
   ]
-}`, strings.Join(projLines, "\n"), defaultProjectSlug, defaultStatus)
+}`, defaultProjectSlug, strings.Join(projLines, "\n"), defaultProjectSlug, defaultStatus)
 
 	return sys, rawContext
 }
@@ -781,6 +782,15 @@ func parseBatchModelJSON(raw, fallbackContext string, projects []ProjectContext,
 				rawInput = ex
 			} else if matched := bestMatchingChunk(chunks, title, proj.Name, desc); matched != "" {
 				rawInput = matched
+			}
+		}
+
+		// Deterministic routing guard: only allow small local LLMs to route away from the
+		// active default project when the user's text actually mentions that other project.
+		if defaultProjectSlug != "" && !strings.EqualFold(proj.Slug, defaultProjectSlug) {
+			if !textMentionsProject(rawInput, proj) {
+				proj = resolveProject("", projects, defaultProjectSlug)
+				status = resolveColumnStatus(it.Status, proj.Columns, defaultStatus)
 			}
 		}
 
@@ -969,6 +979,17 @@ func tokenizeWords(s string) map[string]bool {
 	}
 	flush()
 	return out
+}
+
+func textMentionsProject(text string, p ProjectContext) bool {
+	lower := strings.ToLower(text)
+	for _, candidate := range []string{p.Name, p.Slug, p.Prefix} {
+		c := strings.ToLower(strings.TrimSpace(candidate))
+		if len(c) >= 2 && containsWord(lower, c) {
+			return true
+		}
+	}
+	return false
 }
 
 func matchProjectInText(text string, projects []ProjectContext, defaultSlug string) ProjectContext {

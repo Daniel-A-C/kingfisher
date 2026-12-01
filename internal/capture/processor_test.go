@@ -131,3 +131,30 @@ func TestBatchMultiProjectCapture(t *testing.T) {
 		t.Fatalf("expected verbatim RawInput in heuristic item 0, got %q", fallback.Items[0].RawInput)
 	}
 }
+
+func TestBatchRoutingGuardPreventsHallucinatedProjectSwitch(t *testing.T) {
+	projects := []ProjectContext{
+		{Slug: "kingfisher", Name: "Kingfisher", Prefix: "KNG"},
+		{Slug: "rookery", Name: "Rookery", Prefix: "RKR"},
+	}
+
+	// Simulate a small local LLM hallucinating "kingfisher" when the user is on "rookery"
+	// and didn't mention Kingfisher at all.
+	modelJSON := `{"items":[{"project":"kingfisher","title":"Fix wallpaper wake fade","status":"ready","priority":"medium","tags":["mac"],"description":"Fix wallpaper wake fade"}]}`
+	res, err := parseBatchModelJSON(modelJSON, "Fix wallpaper wake fade", projects, "rookery", "ready", "qwen2.5:1.5b")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(res.Items) != 1 || res.Items[0].ProjectSlug != "rookery" {
+		t.Fatalf("expected routing guard to keep active project 'rookery', got %+v", res.Items)
+	}
+
+	// When the user explicitly mentions Kingfisher while on Rookery, cross-project routing still works.
+	res2, err := parseBatchModelJSON(modelJSON, "For Kingfisher: fix wallpaper wake fade", projects, "rookery", "ready", "qwen2.5:1.5b")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(res2.Items) != 1 || res2.Items[0].ProjectSlug != "kingfisher" {
+		t.Fatalf("expected explicit mention to route to 'kingfisher', got %+v", res2.Items)
+	}
+}
