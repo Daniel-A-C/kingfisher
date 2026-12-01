@@ -11,6 +11,7 @@
     TaskPatch,
   } from './lib/types';
   import TabBar from './components/TabBar.svelte';
+  import BottomCornerControls from './components/BottomCornerControls.svelte';
   import MacWindowControls from './components/MacWindowControls.svelte';
   import TaskField from './components/TaskField.svelte';
   import ChronicleView from './components/ChronicleView.svelte';
@@ -62,6 +63,8 @@
   let toastMessage = $state<string | null>(null);
   let toastHasUndo = $state(false);
   let toastTimer: number | undefined;
+  let chroniclePulse = $state(false);
+  let chroniclePulseTimer: number | undefined;
   let undoStack = $state<UndoEntry[]>([]);
   let shellEl: HTMLElement | null = $state(null);
   const breathWave = createBreathWaveController();
@@ -72,6 +75,9 @@
 
   let activeBoard = $derived(
     appState.active_tab ? appState.boards[appState.active_tab] ?? null : null
+  );
+  let activeDoneCount = $derived(
+    activeBoard ? activeBoard.tasks.filter((t) => t.status === 'done').length : 0
   );
   let showingHome = $derived(homeOpen || (!activeBoard && appState.projects.length > 0));
   let activeError = $derived(
@@ -139,6 +145,25 @@
     } else {
       openHomeMenu();
     }
+  }
+
+  function toggleChronicle() {
+    if (!activeBoard) return;
+    if (showingHome) {
+      homeOpen = false;
+      chronicleOpen = true;
+    } else {
+      chronicleOpen = !chronicleOpen;
+    }
+  }
+
+  function pulseChronicleCorner() {
+    chroniclePulse = false;
+    if (chroniclePulseTimer) window.clearTimeout(chroniclePulseTimer);
+    requestAnimationFrame(() => {
+      chroniclePulse = true;
+      chroniclePulseTimer = window.setTimeout(() => (chroniclePulse = false), 650);
+    });
   }
 
   onMount(() => {
@@ -220,9 +245,7 @@
       // Cmd + L -> Toggle Horta Conservatory Chronicle (Completed Work Sub-Window)
       if (meta && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') {
         e.preventDefault();
-        if (activeBoard && !showingHome) {
-          chronicleOpen = !chronicleOpen;
-        }
+        toggleChronicle();
         return;
       }
 
@@ -325,6 +348,7 @@
     return () => {
       unsub();
       breathWave.cleanup();
+      if (chroniclePulseTimer) window.clearTimeout(chroniclePulseTimer);
       window.removeEventListener('keydown', onKeyDown);
     };
   });
@@ -489,6 +513,7 @@
         },
       ];
     }
+    pulseChronicleCorner();
     showToast(`❧ ${taskID} landed in the Conservatory Chronicle`, true);
   }
 
@@ -568,25 +593,16 @@
   <div class="kf-breath-wave" aria-hidden="true"></div>
   <div class="kf-edge-breath" aria-hidden="true"></div>
 
-  <!-- Bottom-Left Mucha Sunburst Rosette Roundel (inspired by Zodiac) -->
-  <svg class="kf-corner bl" viewBox="0 0 96 96" aria-hidden="true">
-    <path d="M4 10 C4 68, 28 92, 86 92" fill="none" stroke="rgba(246, 211, 136, 0.84)" stroke-width="1.8" />
-    <circle cx="28" cy="68" r="17" fill="rgba(12, 26, 30, 0.85)" stroke="#f6d388" stroke-width="1.3" />
-    <circle cx="28" cy="68" r="12" fill="rgba(150, 38, 48, 0.35)" stroke="#dca248" stroke-width="0.9" stroke-dasharray="2.5 2.5" />
-    <circle cx="28" cy="68" r="5.5" fill="#f6d388" stroke="#962630" stroke-width="1" />
-    <circle cx="52" cy="84" r="2" fill="#46d9ec" />
-    <circle cx="12" cy="44" r="2" fill="#f6d388" />
-  </svg>
-
-  <!-- Bottom-Right Mucha Crescent Moon & Vine Roundel -->
-  <svg class="kf-corner br" viewBox="0 0 96 96" aria-hidden="true">
-    <path d="M92 10 C92 68, 68 92, 10 92" fill="none" stroke="rgba(246, 211, 136, 0.84)" stroke-width="1.8" />
-    <circle cx="68" cy="68" r="17" fill="rgba(12, 26, 30, 0.85)" stroke="#f6d388" stroke-width="1.3" />
-    <path d="M72 57 A11 11 0 1 0 72 79 A8.5 8.5 0 1 1 72 57 Z" fill="#f6d388" stroke="#dca248" stroke-width="0.6" />
-    <circle cx="71" cy="68" r="2.2" fill="#46d9ec" />
-    <circle cx="44" cy="84" r="2" fill="#46d9ec" />
-    <circle cx="84" cy="44" r="2" fill="#f6d388" />
-  </svg>
+  <!-- Bottom-Left Settings & Bottom-Right Chronicle Interactive Art Nouveau Corner Medallions -->
+  <BottomCornerControls
+    {settingsOpen}
+    chronicleOpen={Boolean(activeBoard && !showingHome && chronicleOpen)}
+    hasActiveBoard={Boolean(activeBoard)}
+    doneCount={activeDoneCount}
+    {chroniclePulse}
+    onToggleSettings={() => (settingsOpen = !settingsOpen)}
+    onToggleChronicle={toggleChronicle}
+  />
 
   <!-- Vertical side vine rails -->
   {#each ['left', 'right'] as side}

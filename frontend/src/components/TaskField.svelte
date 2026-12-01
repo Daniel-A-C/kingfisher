@@ -22,8 +22,6 @@
   }: Props = $props();
 
   let landingIDs = $state<Record<string, boolean>>({});
-  let portalPulse = $state(false);
-  let pulseTimer: number | undefined;
 
   let openTasks = $derived(board.tasks.filter((t) => t.status !== 'done'));
   let doneCount = $derived(board.tasks.filter((t) => t.status === 'done').length);
@@ -53,13 +51,6 @@
       const next = { ...landingIDs };
       delete next[taskID];
       landingIDs = next;
-
-      portalPulse = false;
-      if (pulseTimer) window.clearTimeout(pulseTimer);
-      requestAnimationFrame(() => {
-        portalPulse = true;
-        pulseTimer = window.setTimeout(() => (portalPulse = false), 600);
-      });
     }, 220);
   }
 
@@ -257,22 +248,6 @@
       {/if}
     {/if}
   </div>
-
-  <!-- Ornate Chronicle Sub-Window Portal -->
-  <footer class="field-footer">
-    <button
-      type="button"
-      class="chronicle-portal"
-      class:pulse={portalPulse}
-      onclick={onOpenChronicle}
-      title="Open the Horta Conservatory Chronicle of completed work (⌘L)"
-    >
-      <span class="portal-glyph" aria-hidden="true">❧</span>
-      <span>Chronicle</span>
-      <span class="portal-badge">{doneCount}</span>
-      <span class="kf-kbd">⌘L</span>
-    </button>
-  </footer>
 </section>
 
 <style>
@@ -310,7 +285,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 8px 4px 16px;
+    padding: 8px 4px 72px;
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -664,67 +639,5 @@
     justify-content: center;
     gap: 10px;
     margin-top: 6px;
-  }
-
-  /* Footer + Chronicle Portal */
-  .field-footer {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 4px 6px 0;
-    flex-shrink: 0;
-  }
-
-  .chronicle-portal {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 13px;
-    border-radius: 999px;
-    border: 1.5px solid var(--kf-lead-gold-bright);
-    background: linear-gradient(135deg, rgba(150, 38, 48, 0.34), rgba(14, 42, 48, 0.72));
-    color: var(--kf-ochre);
-    font-family: var(--font-display);
-    font-size: 13px;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
-    transition: border-color 150ms ease, transform 140ms ease, box-shadow 150ms ease;
-  }
-
-  .chronicle-portal:hover {
-    border-color: var(--kf-cerulean);
-    color: #ffffff;
-    transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(70, 217, 236, 0.24);
-  }
-
-  .chronicle-portal.pulse {
-    animation: kfPortalPulse 550ms ease-out;
-  }
-
-  @keyframes kfPortalPulse {
-    0% {
-      transform: scale(1.08);
-      box-shadow: 0 0 22px rgba(70, 217, 236, 0.75);
-    }
-    100% {
-      transform: scale(1);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
-    }
-  }
-
-  .portal-glyph {
-    color: var(--kf-cerulean);
-  }
-
-  .portal-badge {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: rgba(150, 38, 48, 0.65);
-    border: 1px solid rgba(246, 211, 136, 0.55);
-    color: #fff2cf;
   }
 </style>

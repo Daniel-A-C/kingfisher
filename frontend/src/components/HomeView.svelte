@@ -393,7 +393,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 18px 26px 32px;
+    padding: 18px 26px 72px;
     display: flex;
     flex-direction: column;
     gap: 18px;

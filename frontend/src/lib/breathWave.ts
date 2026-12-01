@@ -15,7 +15,6 @@ const SURFACE_SELECTOR = [
   '.home-banner',
   '.still-waters-empty',
   '.aviary-arch',
-  '.chronicle-portal',
   '.chronicle-header',
   '.day-panel',
   '.completed-card',
@@ -120,10 +119,10 @@ export function createBreathWaveController(): BreathWaveController {
     clearActiveNodes();
 
     const isRaycast = source === 'raycast' || source === 'spotlight';
-    const waveSpreadMs = isRaycast ? 420 : 370;
-    const nodeDurationMs = isRaycast ? 640 : 580;
-    const edgeDelayMs = Math.round(waveSpreadMs * 0.88);
-    const totalDurationMs = waveSpreadMs + nodeDurationMs + 160;
+    const waveSpreadMs = isRaycast ? 230 : 200;
+    const nodeDurationMs = isRaycast ? 380 : 340;
+    const edgeDelayMs = Math.round(waveSpreadMs * 0.85);
+    const totalDurationMs = waveSpreadMs + nodeDurationMs + 140;
 
     // Frame 1: clear state settled; Frame 2: measure & start wave cleanly
     rafId1 = requestAnimationFrame(() => {
@@ -174,17 +173,17 @@ export function createBreathWaveController(): BreathWaveController {
       // Single batched DOM write pass
       activeShell = shell;
       shell.style.setProperty('--kf-edge-delay', `${edgeDelayMs}ms`);
-      shell.style.setProperty('--kf-wave-duration', `${waveSpreadMs + 220}ms`);
+      shell.style.setProperty('--kf-wave-duration', `${waveSpreadMs + 140}ms`);
 
       for (const item of measured) {
-        // Gentle ease-out radial timing: center lights up immediately, wave accelerates smoothly outward
-        const delayMs = Math.round(Math.pow(item.normR, 0.92) * waveSpreadMs);
+        // Crisp ease-out radial timing: center lights up immediately, wave ripples swiftly outward
+        const delayMs = Math.round(Math.pow(item.normR, 0.9) * waveSpreadMs);
         const pushPx = item.isOrnament
-          ? 2.2
+          ? 1.3
           : item.isSurface
-            ? 2.6 + (1 - item.normR * 0.35) * 2.2
-            : 2.0;
-        const scalePeak = item.isOrnament ? 1.032 : item.isSurface ? 1.016 : 1.012;
+            ? 1.4 + (1 - item.normR * 0.35) * 1.1
+            : 1.1;
+        const scalePeak = item.isOrnament ? 1.018 : item.isSurface ? 1.008 : 1.006;
 
         item.el.style.setProperty('--kf-breath-delay', `${delayMs}ms`);
         item.el.style.setProperty('--kf-breath-dx', `${(item.ux * pushPx).toFixed(2)}px`);
