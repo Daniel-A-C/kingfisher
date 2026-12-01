@@ -3,6 +3,7 @@ package projectinfo
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +22,7 @@ type LanguageStat struct {
 	Name    string  `json:"name"`
 	Color   string  `json:"color"`
 	Bytes   int64   `json:"bytes"`
+	Lines   int64   `json:"lines"`
 	Files   int     `json:"files"`
 	Percent float64 `json:"percent"`
 }
@@ -35,6 +37,7 @@ type GitStats struct {
 	LastCommitMsg string         `json:"last_commit_msg"`
 	TrackedFiles  int            `json:"tracked_files"`
 	TotalBytes    int64          `json:"total_bytes"`
+	TotalLines    int64          `json:"total_lines"`
 	Languages     []LanguageStat `json:"languages"`
 }
 
@@ -275,25 +278,30 @@ func CollectGitStats(ctx context.Context, projectDir string) GitStats {
 		}
 	}
 
-	// Tracked files -> total bytes & language makeup
+	// Tracked files -> total bytes, lines of code & language makeup
 	if lsOut, err := runGitRaw(ctx, projectDir, "ls-files", "-z"); err == nil && len(lsOut) > 0 {
 		entries := bytes.Split(lsOut, []byte{0})
-		stats.TrackedFiles, stats.TotalBytes, stats.Languages = computeFileMakeup(projectDir, entries)
+		stats.TrackedFiles, stats.TotalBytes, stats.TotalLines, stats.Languages = computeFileMakeup(projectDir, entries)
 	}
 
 	return stats
 }
 
-func computeFileMakeup(projectDir string, relPaths [][]byte) (int, int64, []LanguageStat) {
+const maxLineCountFileBytes = 2 * 1024 * 1024 // 2 MiB guard against giant generated bundles
+
+func computeFileMakeup(projectDir string, relPaths [][]byte) (int, int64, int64, []LanguageStat) {
 	type bucket struct {
 		color string
 		bytes int64
+		lines int64
 		files int
 	}
 	byLang := make(map[string]*bucket)
 	var trackedCount int
 	var totalBytes int64
+	var totalLines int64
 	var makeupBytes int64
+	lineBuf := make([]byte, 32*1024)
 
 	for _, raw := range relPaths {
 		if len(raw) == 0 {
@@ -330,10 +338,17 @@ func computeFileMakeup(projectDir string, relPaths [][]byte) (int, int64, []Lang
 		b.bytes += sz
 		b.files++
 		makeupBytes += sz
+
+		if sz > 0 && sz <= maxLineCountFileBytes {
+			if n, err := countFileLines(full, lineBuf); err == nil {
+				b.lines += n
+				totalLines += n
+			}
+		}
 	}
 
 	if makeupBytes == 0 || len(byLang) == 0 {
-		return trackedCount, totalBytes, []LanguageStat{}
+		return trackedCount, totalBytes, totalLines, []LanguageStat{}
 	}
 
 	all := make([]LanguageStat, 0, len(byLang))
@@ -343,6 +358,7 @@ func computeFileMakeup(projectDir string, relPaths [][]byte) (int, int64, []Lang
 			Name:    name,
 			Color:   b.color,
 			Bytes:   b.bytes,
+			Lines:   b.lines,
 			Files:   b.files,
 			Percent: roundOneDecimal(pct),
 		})
@@ -359,9 +375,11 @@ func computeFileMakeup(projectDir string, relPaths [][]byte) (int, int64, []Lang
 	if len(all) > maxSegments {
 		top := all[:maxSegments]
 		var otherBytes int64
+		var otherLines int64
 		var otherFiles int
 		for _, rest := range all[maxSegments:] {
 			otherBytes += rest.Bytes
+			otherLines += rest.Lines
 			otherFiles += rest.Files
 		}
 		if otherBytes > 0 {
@@ -369,6 +387,7 @@ func computeFileMakeup(projectDir string, relPaths [][]byte) (int, int64, []Lang
 				Name:    "Other",
 				Color:   "#6b847e",
 				Bytes:   otherBytes,
+				Lines:   otherLines,
 				Files:   otherFiles,
 				Percent: roundOneDecimal(float64(otherBytes) * 100.0 / float64(makeupBytes)),
 			})
@@ -376,7 +395,47 @@ func computeFileMakeup(projectDir string, relPaths [][]byte) (int, int64, []Lang
 		all = top
 	}
 
-	return trackedCount, totalBytes, all
+	return trackedCount, totalBytes, totalLines, all
+}
+
+func countFileLines(path string, buf []byte) (int64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+
+	var lines int64
+	var lastByte byte
+	var totalRead int64
+	firstChunk := true
+
+	for {
+		n, readErr := f.Read(buf)
+		if n > 0 {
+			chunk := buf[:n]
+			if firstChunk {
+				firstChunk = false
+				if bytes.IndexByte(chunk, 0) >= 0 {
+					return 0, nil // skip binary content
+				}
+			}
+			lines += int64(bytes.Count(chunk, []byte{'\n'}))
+			lastByte = chunk[n-1]
+			totalRead += int64(n)
+		}
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			return lines, readErr
+		}
+	}
+
+	if totalRead > 0 && lastByte != '\n' {
+		lines++
+	}
+	return lines, nil
 }
 
 func classifyFile(base, ext string) (langMeta, bool) {

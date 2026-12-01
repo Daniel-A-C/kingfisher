@@ -23,7 +23,7 @@
     onReturnToBoard,
   }: Props = $props();
 
-  type SortMode = 'recent' | 'name' | 'tasks' | 'size' | 'commits';
+  type SortMode = 'recent' | 'name' | 'tasks' | 'lines' | 'size' | 'commits';
   let query = $state('');
   let sortMode = $state<SortMode>('recent');
 
@@ -35,6 +35,7 @@
     let activeTasks = 0;
     let doneTasks = 0;
     let totalBytes = 0;
+    let totalLines = 0;
     let totalFiles = 0;
     let totalCommits = 0;
 
@@ -45,6 +46,7 @@
       activeTasks += p.tasks.active;
       doneTasks += p.tasks.done;
       totalBytes += p.git.total_bytes;
+      totalLines += p.git.total_lines ?? 0;
       totalFiles += p.git.tracked_files;
       totalCommits += p.git.commit_count;
     }
@@ -57,6 +59,7 @@
       activeTasks,
       doneTasks,
       totalBytes,
+      totalLines,
       totalFiles,
       totalCommits,
     };
@@ -85,6 +88,8 @@
           if (openA !== openB) return openB - openA;
           return b.tasks.total - a.tasks.total;
         }
+        case 'lines':
+          return (b.git.total_lines ?? 0) - (a.git.total_lines ?? 0);
         case 'size':
           return b.git.total_bytes - a.git.total_bytes;
         case 'commits':
@@ -114,6 +119,13 @@
       idx++;
     }
     return idx === 0 ? `${Math.round(val)} ${units[idx]}` : `${val.toFixed(val >= 100 ? 0 : 1)} ${units[idx]}`;
+  }
+
+  function formatLines(lines: number): string {
+    if (!lines || lines <= 0) return '0';
+    if (lines >= 1_000_000) return `${(lines / 1_000_000).toFixed(1)}M`;
+    if (lines >= 100_000) return `${(lines / 1_000).toFixed(1)}k`;
+    return lines.toLocaleString();
   }
 
   function formatRelativeTime(iso: string): string {
@@ -188,8 +200,12 @@
     </div>
     <div class="medallion">
       <dt class="medallion-label">Tracked Codebase</dt>
-      <dd class="medallion-value">{formatBytes(totals.totalBytes)}</dd>
-      <dd class="medallion-sub">{totals.totalFiles.toLocaleString()} tracked files</dd>
+      <dd class="medallion-value" title="{totals.totalLines.toLocaleString()} lines of code">
+        {formatLines(totals.totalLines)} LOC
+      </dd>
+      <dd class="medallion-sub">
+        {formatBytes(totals.totalBytes)} · {totals.totalFiles.toLocaleString()} files
+      </dd>
     </div>
     <div class="medallion">
       <dt class="medallion-label">Git History</dt>
@@ -216,6 +232,7 @@
       <select id="home-sort" class="kf-select home-sort-select" bind:value={sortMode}>
         <option value="recent">Recent Activity</option>
         <option value="tasks">Active &amp; Ready Tasks</option>
+        <option value="lines">Lines of Code</option>
         <option value="size">Codebase Size</option>
         <option value="commits">Commit Count</option>
         <option value="name">Name (A–Z)</option>
@@ -326,6 +343,12 @@
             {#if proj.git.is_git_repo}
               <dl class="git-metrics">
                 <div class="metric">
+                  <dt>Lines</dt>
+                  <dd title="{(proj.git.total_lines ?? 0).toLocaleString()} lines of code">
+                    {formatLines(proj.git.total_lines ?? 0)}
+                  </dd>
+                </div>
+                <div class="metric">
                   <dt>Size</dt>
                   <dd>{formatBytes(proj.git.total_bytes)}</dd>
                 </div>
@@ -351,7 +374,7 @@
                       <span
                         class="makeup-segment"
                         style="width: {Math.max(lang.percent, 2)}%; background: {lang.color};"
-                        title="{lang.name}: {lang.percent}% ({formatBytes(lang.bytes)}, {lang.files} files)"
+                        title="{lang.name}: {lang.percent}% ({(lang.lines ?? 0).toLocaleString()} lines, {formatBytes(lang.bytes)}, {lang.files} files)"
                       ></span>
                     {/each}
                   </div>
@@ -801,7 +824,7 @@
   .git-metrics {
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
     padding: 8px 10px;
     border-radius: 10px;
@@ -809,9 +832,9 @@
     border: 1px solid rgba(220, 162, 72, 0.22);
   }
 
-  @container (max-width: 310px) {
+  @container (max-width: 360px) {
     .git-metrics {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 

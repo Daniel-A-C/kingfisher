@@ -69,11 +69,17 @@ func TestCollectGitStatsAndMakeup(t *testing.T) {
 	if stats.TotalBytes == 0 {
 		t.Fatalf("expected non-zero TotalBytes")
 	}
+	if stats.TotalLines != 3 {
+		t.Fatalf("expected 3 total lines of code (2 Go + 1 Svelte, lockfile excluded), got %d", stats.TotalLines)
+	}
 	if len(stats.Languages) != 2 {
 		t.Fatalf("expected 2 languages (Go + Svelte, lockfile excluded), got %+v", stats.Languages)
 	}
 	if stats.Languages[0].Name != "Go" || stats.Languages[1].Name != "Svelte" {
 		t.Fatalf("unexpected language order: %+v", stats.Languages)
+	}
+	if stats.Languages[0].Lines != 2 || stats.Languages[1].Lines != 1 {
+		t.Fatalf("unexpected per-language line counts: %+v", stats.Languages)
 	}
 }
 

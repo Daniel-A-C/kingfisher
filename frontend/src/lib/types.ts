@@ -128,6 +128,7 @@ export interface LanguageStat {
   name: string;
   color: string;
   bytes: number;
+  lines: number;
   files: number;
   percent: number;
 }
@@ -141,6 +142,7 @@ export interface GitStats {
   last_commit_msg: string;
   tracked_files: number;
   total_bytes: number;
+  total_lines: number;
   languages: LanguageStat[];
 }
 
