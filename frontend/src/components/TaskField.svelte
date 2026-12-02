@@ -1,6 +1,7 @@
 <script lang="ts">
   import { edgeHighlight } from '../lib/edgeHighlight';
   import type { Board, Note, Task } from '../lib/types';
+  import StillWatersArt from './StillWatersArt.svelte';
 
   interface Props {
     board: Board;
@@ -114,27 +115,28 @@
 
   <div class="field-scroll kf-scroll">
     {#if openTasks.length === 0}
-      <div class="still-waters-empty">
-        <svg class="empty-arch-svg" viewBox="0 0 220 56" aria-hidden="true">
-          <path d="M12 52 C12 16, 62 6, 110 6 C158 6, 208 16, 208 52" fill="none" stroke="#f6d388" stroke-width="1.5" />
-          <circle cx="110" cy="14" r="5" fill="#46d9ec" stroke="#f6d388" stroke-width="1.2" />
-        </svg>
-        <h2 class="empty-title">Still Waters</h2>
-        <p class="empty-copy">
-          Every task in <strong>{board.project.name}</strong> has landed.
-          {#if doneCount > 0}
-            Visit the Chronicle to explore your {doneCount} completed bloom{doneCount === 1 ? '' : 's'}.
-          {/if}
-        </p>
-        <div class="empty-actions">
-          <button type="button" class="kf-btn kf-btn-primary" onclick={onQuickCapture}>
-            ✦ Capture New Idea <span class="kf-kbd">⌘N</span>
-          </button>
-          {#if doneCount > 0}
-            <button type="button" class="kf-btn" onclick={onOpenChronicle}>
-              ❧ Enter Conservatory Chronicle ({doneCount}) <span class="kf-kbd">⌘L</span>
+      <div class="still-waters-stage">
+        <div class="still-waters-empty">
+          <div class="still-waters-art-breakout">
+            <StillWatersArt />
+          </div>
+          <h2 class="empty-title">Still Waters</h2>
+          <p class="empty-copy">
+            Every task in <strong>{board.project.name}</strong> has landed.
+            {#if doneCount > 0}
+              Visit the Chronicle to explore your {doneCount} completed bloom{doneCount === 1 ? '' : 's'}.
+            {/if}
+          </p>
+          <div class="empty-actions">
+            <button type="button" class="kf-btn kf-btn-primary" onclick={onQuickCapture}>
+              ✦ Capture New Idea <span class="kf-kbd">⌘N</span>
             </button>
-          {/if}
+            {#if doneCount > 0}
+              <button type="button" class="kf-btn" onclick={onOpenChronicle}>
+                ❧ Enter Conservatory Chronicle ({doneCount}) <span class="kf-kbd">⌘L</span>
+              </button>
+            {/if}
+          </div>
         </div>
       </div>
     {:else}
@@ -739,23 +741,49 @@
   }
 
   /* Empty State */
-  .still-waters-empty {
+  .still-waters-stage {
     margin: auto;
+    width: 100%;
+    padding: 88px 16px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .still-waters-empty {
+    position: relative;
+    width: 100%;
     max-width: 440px;
     text-align: center;
-    padding: 36px 28px;
+    padding: 0 28px 34px;
     border-radius: 120px 120px 24px 24px;
     border: 1.5px solid var(--kf-lead-gold-bright);
-    background: rgba(10, 28, 32, calc(var(--kf-opacity) * 0.85));
+    background:
+      radial-gradient(ellipse at 50% 14%, rgba(246, 211, 136, calc(var(--kf-opacity) * 0.14)), transparent 55%),
+      linear-gradient(
+        180deg,
+        rgba(12, 34, 38, calc(var(--kf-opacity) * 0.88)) 0%,
+        rgba(7, 20, 24, calc(var(--kf-opacity) * 0.84)) 100%
+      );
+    box-shadow:
+      0 18px 46px rgba(0, 0, 0, 0.42),
+      inset 0 0 0 3px rgba(220, 162, 72, 0.12),
+      inset 0 1px 0 rgba(255, 240, 194, 0.42);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
+    overflow: visible;
   }
 
-  .empty-arch-svg {
-    width: 190px;
-    height: 48px;
+  .still-waters-art-breakout {
+    position: relative;
+    z-index: 2;
+    width: min(600px, calc(100vw - 88px));
+    margin-top: -86px;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: center;
   }
 
   .empty-title {
