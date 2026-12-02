@@ -46,6 +46,23 @@
 
   let birdFlapping = $state(false);
   let flapTimer: number | undefined;
+  let tabsNavEl: HTMLElement | null = $state(null);
+
+  $effect(() => {
+    const current = activeTab;
+    const isHome = homeActive;
+    if (!tabsNavEl || isHome || !current) return;
+    const activeEl = tabsNavEl.querySelector<HTMLElement>(".kf-tab.active");
+    if (!activeEl) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    activeEl.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+      behavior: reduced ? "auto" : "smooth",
+    });
+  });
 
   function handleBrandClick() {
     birdFlapping = false;
@@ -405,33 +422,190 @@
   </div>
 
   <nav
+    bind:this={tabsNavEl}
     class="kf-tabs kf-scroll"
     aria-label="Project tabs"
     style="--wails-draggable: no-drag"
   >
-      {#each openTabs as path (path)}
-        {@const info = tabLabel(path)}
-        {@const isActive = !homeActive && path === activeTab}
-        <div class="kf-tab" class:active={isActive}>
-          {#if isActive}
-            <svg
-              class="tab-crown"
-              viewBox="0 0 120 8"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M4 7 Q 60 -2, 116 7"
-                fill="none"
-                stroke="#f6d388"
-                stroke-width="1.3"
-              />
-              <circle cx="60" cy="2.5" r="2" fill="#46d9ec" />
-            </svg>
-          {/if}
+    <div class="kf-tabs-track">
+    {#each openTabs as path (path)}
+      {@const info = tabLabel(path)}
+      {@const isActive = !homeActive && path === activeTab}
+      <div class="kf-tab" class:active={isActive}>
+        <!-- Belle Époque Royal-Crimson & Gold Ribbon Tails (unfurl on active) -->
+        <svg
+          class="tab-ribbon-tail left"
+          viewBox="0 0 18 24"
+          aria-hidden="true"
+        >
+          <path
+            d="M18 3 L2 3 L8 12 L2 21 L18 21 Z"
+            fill="rgba(150, 38, 48, 0.9)"
+            stroke="#f6d388"
+            stroke-width="1.15"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M16 7 L7 7 M16 17 L7 17"
+            stroke="rgba(255, 240, 194, 0.45)"
+            stroke-width="0.75"
+          />
+        </svg>
+        <svg
+          class="tab-ribbon-tail right"
+          viewBox="0 0 18 24"
+          aria-hidden="true"
+        >
+          <path
+            d="M18 3 L2 3 L8 12 L2 21 L18 21 Z"
+            fill="rgba(150, 38, 48, 0.9)"
+            stroke="#f6d388"
+            stroke-width="1.15"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M16 7 L7 7 M16 17 L7 17"
+            stroke="rgba(255, 240, 194, 0.45)"
+            stroke-width="0.75"
+          />
+        </svg>
+
+        <!-- Mucha Whiplash Filigree Ears hugging the lower flanks -->
+        <svg
+          class="tab-filigree-ear left"
+          viewBox="0 0 20 28"
+          aria-hidden="true"
+        >
+          <path
+            d="M18 3 C8 7, 6 18, 2 26 C10 24, 15 20, 18 14"
+            fill="none"
+            stroke="#dca248"
+            stroke-width="1.35"
+            stroke-linecap="round"
+          />
+          <path
+            d="M16 10 C11 12, 9 16, 7 21"
+            fill="none"
+            stroke="rgba(246, 211, 136, 0.55)"
+            stroke-width="0.85"
+            stroke-linecap="round"
+          />
+          <circle cx="7" cy="21" r="1.7" fill="#46d9ec" stroke="#f6d388" stroke-width="0.6" />
+        </svg>
+        <svg
+          class="tab-filigree-ear right"
+          viewBox="0 0 20 28"
+          aria-hidden="true"
+        >
+          <path
+            d="M18 3 C8 7, 6 18, 2 26 C10 24, 15 20, 18 14"
+            fill="none"
+            stroke="#dca248"
+            stroke-width="1.35"
+            stroke-linecap="round"
+          />
+          <path
+            d="M16 10 C11 12, 9 16, 7 21"
+            fill="none"
+            stroke="rgba(246, 211, 136, 0.55)"
+            stroke-width="0.85"
+            stroke-linecap="round"
+          />
+          <circle cx="7" cy="21" r="1.7" fill="#46d9ec" stroke="#f6d388" stroke-width="0.6" />
+        </svg>
+
+        <!-- Grand Mucha Cathedral-Cameo Apex Crown -->
+        <svg
+          class="tab-apex-crown"
+          viewBox="0 0 128 24"
+          aria-hidden="true"
+        >
+          <!-- Outer gilded ogee arch -->
+          <path
+            d="M8 22 C24 20, 40 6, 64 3 C88 6, 104 20, 120 22"
+            fill="none"
+            stroke="#f6d388"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+          <!-- Inner cerulean stained-glass fillet -->
+          <path
+            d="M22 22 C37 16, 50 11, 64 8.5 C78 11, 91 16, 106 22"
+            fill="none"
+            stroke="#46d9ec"
+            stroke-width="1.15"
+            stroke-linecap="round"
+          />
+          <!-- Royal-crimson triple-arch cameo pediment -->
+          <path
+            d="M44 21 C49 14, 56 11, 64 11 C72 11, 79 14, 84 21 Z"
+            fill="rgba(150, 38, 48, 0.72)"
+            stroke="#f6d388"
+            stroke-width="1"
+          />
+          <!-- Flanking whiplash scroll curls -->
+          <path
+            d="M48 12.5 C43 6, 35 6, 31 11.5"
+            fill="none"
+            stroke="#f6d388"
+            stroke-width="1.05"
+            stroke-linecap="round"
+          />
+          <path
+            d="M80 12.5 C85 6, 93 6, 97 11.5"
+            fill="none"
+            stroke="#f6d388"
+            stroke-width="1.05"
+            stroke-linecap="round"
+          />
+          <!-- Central crimson & gold kingfisher lotus finial -->
+          <path
+            d="M64 1 C68.5 7, 72 12.5, 64 18.5 C56 12.5, 59.5 7, 64 1 Z"
+            fill="#962630"
+            stroke="#f6d388"
+            stroke-width="1.15"
+            stroke-linejoin="round"
+          />
+          <circle
+            cx="64"
+            cy="10.5"
+            r="3"
+            fill="#46d9ec"
+            stroke="#fff0c2"
+            stroke-width="0.95"
+          />
+          <!-- Gilded bead finials -->
+          <circle cx="39" cy="14" r="1.7" fill="#f6d388" />
+          <circle cx="89" cy="14" r="1.7" fill="#f6d388" />
+          <circle cx="24" cy="18.5" r="1.3" fill="rgba(70, 217, 236, 0.85)" />
+          <circle cx="104" cy="18.5" r="1.3" fill="rgba(70, 217, 236, 0.85)" />
+        </svg>
+
+        <!-- Arched Stained-Glass Cameo Lunette Body -->
+        <div class="tab-cameo-shell">
+          <svg
+            class="tab-glass-lattice"
+            viewBox="0 0 160 36"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 36 L26 0 L52 36 M108 36 L134 0 L160 36"
+              fill="none"
+              stroke="rgba(246, 211, 136, 0.28)"
+              stroke-width="0.95"
+            />
+            <path
+              d="M14 19 Q 80 -3, 146 19"
+              fill="none"
+              stroke="rgba(70, 217, 236, 0.36)"
+              stroke-width="1"
+            />
+          </svg>
           <button
             type="button"
             class="tab-select"
+            aria-current={isActive ? "page" : undefined}
             onclick={() => onSelectTab(path)}
             title={path}
           >
@@ -451,7 +625,31 @@
             ×
           </button>
         </div>
-      {/each}
+
+        <!-- Lower Faceted Drop-Pendant Jewel (kisses the vine frieze) -->
+        <svg
+          class="tab-pendant"
+          viewBox="0 0 28 15"
+          aria-hidden="true"
+        >
+          <path
+            d="M4 1 L14 13.5 L24 1 Z"
+            fill="rgba(12, 42, 48, 0.96)"
+            stroke="#f6d388"
+            stroke-width="1.2"
+            stroke-linejoin="round"
+          />
+          <circle
+            cx="14"
+            cy="6"
+            r="2.6"
+            fill="#46d9ec"
+            stroke="#fff0c2"
+            stroke-width="0.85"
+          />
+        </svg>
+      </div>
+    {/each}
 
     <button
       type="button"
@@ -460,8 +658,26 @@
       aria-label="Open project switcher"
       onclick={onOpenSwitcher}
     >
-      +
+      <svg class="tab-add-svg" viewBox="0 0 32 32" aria-hidden="true">
+        <circle
+          cx="16"
+          cy="16"
+          r="13.5"
+          fill="none"
+          stroke="rgba(246, 211, 136, 0.65)"
+          stroke-width="1.1"
+          stroke-dasharray="3 2.5"
+        />
+        <path
+          d="M16 9.5 V22.5 M9.5 16 H22.5"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+        />
+        <circle cx="16" cy="16" r="2.1" fill="#46d9ec" />
+      </svg>
     </button>
+    </div>
   </nav>
 
   <!-- Top-Right Mirrored Art Nouveau Botanical Spandrel + Celestial Capture Medallion -->
@@ -787,10 +1003,10 @@
   .kf-header {
     position: relative;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 10px;
-    padding: 12px 94px 6px 94px; /* Symmetrically framed between the twin corner medallions */
-    min-height: 60px;
+    padding: 8px 96px 2px 96px; /* Symmetrically framed between the twin corner medallions */
+    min-height: 68px;
     background: linear-gradient(
       180deg,
       rgba(12, 34, 35, calc(var(--kf-opacity) * 0.85)) 0%,
@@ -1150,66 +1366,259 @@
     color: #c8f6fc;
   }
 
+  /* Ornate Art Nouveau Tab Bar — Mucha Stained-Glass Cameo Lunettes & Belle Époque Ribbons (KNG-33) */
   .kf-tabs {
     display: flex;
     align-items: flex-end;
-    gap: 7px;
     flex: 1;
     min-width: 0;
     overflow-x: auto;
-    padding: 4px 2px 2px;
+    scroll-snap-type: inline proximity;
+    /* Generous padding box so active apex crowns, side ribbon tails, and drop pendants never clip */
+    padding: 19px 22px 11px;
+  }
+
+  /* Centered track that gracefully degrades to full left-to-right scrolling when tabs overflow */
+  .kf-tabs-track {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 26px;
+    margin-inline: auto;
+    flex-shrink: 0;
   }
 
   .kf-tab {
     position: relative;
     display: inline-flex;
     align-items: center;
-    border-radius: 18px 18px 5px 5px;
-    border: 1px solid rgba(220, 162, 72, 0.34);
-    background: linear-gradient(
-      180deg,
-      rgba(14, 36, 37, calc(var(--kf-opacity) * 0.82)) 0%,
-      rgba(8, 22, 23, calc(var(--kf-opacity) * 0.72)) 100%
-    );
-    box-shadow: inset 0 1px 0 rgba(246, 211, 136, 0.16);
-    transition:
-      border-color 150ms ease,
-      background 150ms ease,
-      box-shadow 150ms ease;
     flex-shrink: 0;
-  }
-
-  .tab-crown {
-    position: absolute;
-    top: -6px;
-    left: 10%;
-    width: 80%;
-    height: 8px;
-    pointer-events: none;
+    scroll-snap-align: start;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .kf-tab:hover {
-    border-color: rgba(246, 211, 136, 0.65);
-    background: rgba(18, 46, 48, calc(var(--kf-opacity) * 0.84 + 0.15));
+    transform: translateY(-2px);
+    z-index: 3;
   }
 
   .kf-tab.active {
-    border-color: var(--kf-cerulean);
-    background: linear-gradient(
-      180deg,
-      rgba(30, 168, 184, calc(var(--kf-opacity) * 0.48 + 0.2)) 0%,
-      rgba(11, 32, 35, calc(var(--kf-opacity) * 0.86 + 0.12)) 100%
-    );
+    transform: translateY(-2px);
+    z-index: 5;
+  }
+
+  /* Belle Époque royal-crimson & gold ribbon tails tucked behind each flank */
+  .tab-ribbon-tail {
+    position: absolute;
+    top: 52%;
+    width: 16px;
+    height: 22px;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 0;
+    transition:
+      opacity 260ms ease,
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .tab-ribbon-tail.left {
+    left: -5px;
+    transform: translateY(-50%) translateX(8px);
+  }
+
+  .tab-ribbon-tail.right {
+    right: -5px;
+    transform: translateY(-50%) scaleX(-1) translateX(8px);
+  }
+
+  .kf-tab.active .tab-ribbon-tail.left {
+    opacity: 1;
+    transform: translateY(-50%) translateX(-7px);
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+  }
+
+  .kf-tab.active .tab-ribbon-tail.right {
+    opacity: 1;
+    transform: translateY(-50%) scaleX(-1) translateX(-7px);
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+  }
+
+  /* Mucha whiplash filigree ears curling along lower flanks */
+  .tab-filigree-ear {
+    position: absolute;
+    bottom: -2px;
+    width: 18px;
+    height: 26px;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0.48;
+    transition:
+      opacity 220ms ease,
+      filter 220ms ease;
+  }
+
+  .tab-filigree-ear.left {
+    left: -10px;
+  }
+
+  .tab-filigree-ear.right {
+    right: -10px;
+    transform: scaleX(-1);
+  }
+
+  .kf-tab:hover .tab-filigree-ear {
+    opacity: 0.9;
+  }
+
+  .kf-tab.active .tab-filigree-ear {
+    opacity: 1;
+    filter: drop-shadow(0 0 5px rgba(246, 211, 136, 0.45));
+  }
+
+  /* Grand Mucha Cathedral-Cameo Apex Crown */
+  .tab-apex-crown {
+    position: absolute;
+    left: 50%;
+    top: -17px;
+    width: 122px;
+    height: 23px;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0;
+    transform: translateX(-50%) translateY(5px) scale(0.84);
+    transition:
+      opacity 260ms ease,
+      transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    filter: drop-shadow(0 0 6px rgba(246, 211, 136, 0.48));
+  }
+
+  .kf-tab.active .tab-apex-crown {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+
+  /* Arched stained-glass cameo lunette shell — fixed dimensions prevent layout shift */
+  .tab-cameo-shell {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 22px 22px 5px 5px;
+    border: 1.5px solid rgba(220, 162, 72, 0.46);
+    background:
+      radial-gradient(
+        ellipse at 50% 0%,
+        rgba(30, 168, 184, calc(var(--kf-opacity) * 0.22)) 0%,
+        transparent 68%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(15, 40, 44, calc(var(--kf-opacity) * 0.86 + 0.06)) 0%,
+        rgba(7, 20, 24, calc(var(--kf-opacity) * 0.88 + 0.04)) 100%
+      );
     box-shadow:
-      0 0 16px rgba(70, 217, 236, 0.24),
-      inset 0 1px 0 rgba(246, 211, 136, 0.52);
+      inset 0 0 0 2px rgba(7, 20, 24, 0.56),
+      inset 0 0 0 3px rgba(246, 211, 136, 0.16),
+      0 3px 10px rgba(0, 0, 0, 0.36);
+    overflow: hidden;
+    transition:
+      border-color 220ms ease,
+      background 240ms ease,
+      box-shadow 240ms ease;
+  }
+
+  .kf-tab:hover .tab-cameo-shell {
+    border-color: rgba(246, 211, 136, 0.84);
+    background:
+      radial-gradient(
+        ellipse at 50% 0%,
+        rgba(246, 211, 136, 0.16) 0%,
+        transparent 68%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(20, 52, 56, calc(var(--kf-opacity) * 0.88 + 0.1)) 0%,
+        rgba(9, 25, 29, calc(var(--kf-opacity) * 0.92 + 0.06)) 100%
+      );
+    box-shadow:
+      inset 0 0 0 2px rgba(9, 26, 30, 0.52),
+      inset 0 0 0 3px rgba(246, 211, 136, 0.34),
+      0 0 14px rgba(220, 162, 72, 0.24);
+  }
+
+  .kf-tab.active .tab-cameo-shell {
+    border-color: var(--kf-ochre);
+    background:
+      radial-gradient(
+        ellipse at 50% 6%,
+        rgba(150, 38, 48, 0.48) 0%,
+        rgba(220, 162, 72, 0.2) 38%,
+        rgba(30, 168, 184, 0.34) 72%,
+        rgba(9, 28, 34, calc(var(--kf-opacity) * 0.88 + 0.12)) 100%
+      );
+    box-shadow:
+      inset 0 0 0 2px rgba(7, 20, 24, 0.62),
+      inset 0 0 0 3.5px rgba(70, 217, 236, 0.56),
+      0 0 20px rgba(70, 217, 236, 0.3),
+      0 0 10px rgba(246, 211, 136, 0.28);
+  }
+
+  /* Non-color active bottom rail (WCAG 1.4.1) using border rather than box-shadow */
+  .kf-tab.active .tab-cameo-shell::after {
+    content: "";
+    position: absolute;
+    inset: auto 10px 0;
+    border-block-end: 2px solid var(--kf-cerulean);
+    pointer-events: none;
+  }
+
+  /* Subtle internal Tiffany leaded-glass lattice */
+  .tab-glass-lattice {
+    position: absolute;
+    inset: 2px;
+    width: calc(100% - 4px);
+    height: calc(100% - 4px);
+    pointer-events: none;
+    opacity: 0.22;
+    transition: opacity 240ms ease;
+  }
+
+  .kf-tab:hover .tab-glass-lattice {
+    opacity: 0.42;
+  }
+
+  .kf-tab.active .tab-glass-lattice {
+    opacity: 0.72;
+  }
+
+  /* Lower faceted drop-pendant jewel kissing the vine frieze */
+  .tab-pendant {
+    position: absolute;
+    left: 50%;
+    bottom: -10px;
+    width: 24px;
+    height: 13px;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0;
+    transform: translateX(-50%) translateY(-4px) scale(0.5);
+    transition:
+      opacity 240ms ease,
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    filter: drop-shadow(0 2px 5px rgba(70, 217, 236, 0.45));
+  }
+
+  .kf-tab.active .tab-pendant {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
   }
 
   .tab-select {
+    position: relative;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 6px 8px 6px 12px;
+    padding: 7px 8px 7px 14px;
     background: transparent;
     border: none;
     color: var(--kf-ivory);
@@ -1217,61 +1626,131 @@
     font-size: 12.5px;
   }
 
+  .tab-select:focus-visible {
+    outline: 2px solid var(--kf-cerulean);
+    outline-offset: -2px;
+    border-radius: 18px 4px 4px 4px;
+  }
+
   .tab-title {
     font-family: var(--font-display);
     font-size: 14px;
-    letter-spacing: 0.04em;
-    max-width: 150px;
+    letter-spacing: 0.045em;
+    max-width: 155px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .kf-tab.active .tab-title {
+    color: #fff8e6;
+    text-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.9),
+      0 0 10px rgba(246, 211, 136, 0.38);
   }
 
   .tab-flight {
     font-size: 11px;
     color: var(--kf-cerulean);
     font-family: var(--font-mono);
+    text-shadow: 0 0 8px rgba(70, 217, 236, 0.5);
   }
 
   .tab-close {
+    position: relative;
+    z-index: 1;
     background: transparent;
     border: none;
     color: var(--kf-ivory-dim);
     font-size: 15px;
     line-height: 1;
-    padding: 4px 8px 4px 2px;
+    padding: 5px 10px 5px 2px;
     cursor: pointer;
-    opacity: 0.72;
+    opacity: 0.68;
     transition:
-      opacity 120ms ease,
-      color 120ms ease;
+      opacity 140ms ease,
+      color 140ms ease,
+      transform 140ms ease;
   }
 
   .tab-close:hover {
     opacity: 1;
     color: var(--kf-ochre);
+    transform: scale(1.14);
   }
 
+  .tab-close:focus-visible {
+    outline: 2px solid var(--kf-cerulean);
+    outline-offset: -2px;
+    border-radius: 4px;
+  }
+
+  /* Ornate gilded stained-glass rosette (+) switcher button */
   .tab-add {
-    width: 28px;
-    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 31px;
+    height: 31px;
+    padding: 0;
+    margin-bottom: 2px;
     border-radius: 50%;
-    border: 1px dashed rgba(220, 162, 72, 0.56);
-    background: rgba(220, 162, 72, 0.1);
+    border: 1.3px solid rgba(246, 211, 136, 0.62);
+    background: radial-gradient(
+      circle,
+      rgba(220, 162, 72, 0.2) 0%,
+      rgba(12, 34, 38, calc(var(--kf-opacity) * 0.86 + 0.1)) 100%
+    );
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.42),
+      inset 0 1px 0 rgba(255, 240, 194, 0.32);
     color: var(--kf-ochre);
-    font-size: 16px;
-    line-height: 1;
     cursor: pointer;
     flex-shrink: 0;
     transition:
-      background 140ms ease,
-      border-color 140ms ease;
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      background 160ms ease,
+      border-color 160ms ease,
+      box-shadow 180ms ease,
+      color 160ms ease;
+  }
+
+  .tab-add-svg {
+    width: 26px;
+    height: 26px;
+    display: block;
   }
 
   .tab-add:hover {
-    background: rgba(220, 162, 72, 0.24);
-    border-style: solid;
-    border-color: var(--kf-ochre);
+    transform: rotate(90deg) scale(1.07);
+    border-color: var(--kf-cerulean);
+    background: radial-gradient(
+      circle,
+      rgba(70, 217, 236, 0.24) 0%,
+      rgba(14, 46, 52, 0.92) 100%
+    );
+    color: #fff6df;
+    box-shadow:
+      0 0 14px rgba(70, 217, 236, 0.42),
+      inset 0 1px 0 rgba(255, 240, 194, 0.5);
+  }
+
+  .tab-add:focus-visible {
+    outline: 2px solid var(--kf-cerulean);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .kf-tab,
+    .tab-ribbon-tail,
+    .tab-filigree-ear,
+    .tab-apex-crown,
+    .tab-cameo-shell,
+    .tab-glass-lattice,
+    .tab-pendant,
+    .tab-add {
+      transition: none;
+    }
   }
 
   .vine-frieze {
