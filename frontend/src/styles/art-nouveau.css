@@ -33,7 +33,7 @@
 
   /* Expressive Art Nouveau typography */
   --font-display: 'Didot', 'Bodoni 72', 'Baskerville', 'Palatino', Georgia, serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  --font-sans: 'Optima', 'Iowan Old Style', 'Palatino', Georgia, sans-serif;
   --font-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, Menlo, monospace;
 
   /* Scrollbar tokens */

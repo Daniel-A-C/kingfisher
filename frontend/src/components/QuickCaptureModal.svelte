@@ -39,11 +39,13 @@
   let rawContext = $state('');
   let processing = $state(false);
   let showSettings = $state(false);
-  let ringPaused = $state(false);
   let aiStatus = $state<AIStatus | null>(null);
   let openCount = $state(0);
 
-  // Partially functional orbital ring controls: Task vs. General Note + Priority hint
+  // Typing-reactive bioluminescent circle rim shimmer
+  let pulseEpoch = $state(0);
+  let lastPulseAt = 0;
+
   type CaptureKind = 'task' | 'note';
   let selectedKind = $state<CaptureKind>('task');
   let selectedPriority = $state<Priority | ''>('');
@@ -53,17 +55,142 @@
   let editModel = $state('qwen2.5:1.5b');
   let editEnabled = $state(true);
 
-  const kindNodes: { id: CaptureKind; label: string; glyph: string }[] = [
-    { id: 'task', label: 'Task', glyph: '✦' },
-    { id: 'note', label: 'Note', glyph: '❧' },
+  // Consistent orbital ellipse around pond mirror center (420, 274) in 840x600 viewBox
+  const VIEW_W = 840;
+  const VIEW_H = 600;
+  const MIRROR_CX = 420;
+  const MIRROR_CY = 274;
+  const ORBIT_RX = 284;
+  const ORBIT_RY = 248;
+
+  function orbitPos(angleDeg: number): { left: string; top: string } {
+    const rad = (angleDeg * Math.PI) / 180;
+    const x = MIRROR_CX + Math.cos(rad) * ORBIT_RX;
+    const y = MIRROR_CY + Math.sin(rad) * ORBIT_RY;
+    return {
+      left: `${((x / VIEW_W) * 100).toFixed(3)}%`,
+      top: `${((y / VIEW_H) * 100).toFixed(3)}%`,
+    };
+  }
+
+  const taskPos = orbitPos(164);
+  const notePos = orbitPos(196);
+  const aiOrbPos = orbitPos(-52);
+
+  interface PriorityBud {
+    id: Priority;
+    label: string;
+    color: string;
+    deep: string;
+    glow: string;
+    tint: string;
+    pos: { left: string; top: string };
+  }
+
+  const priorityBuds: PriorityBud[] = [
+    {
+      id: 'critical',
+      label: 'Critical',
+      color: '#e65d38',
+      deep: '#781d18',
+      glow: 'rgba(230, 93, 56, 0.72)',
+      tint: 'rgba(230, 93, 56, 0.16)',
+      pos: orbitPos(-27),
+    },
+    {
+      id: 'high',
+      label: 'High',
+      color: '#f6d388',
+      deep: '#8a5d1c',
+      glow: 'rgba(246, 211, 136, 0.72)',
+      tint: 'rgba(246, 211, 136, 0.15)',
+      pos: orbitPos(-9),
+    },
+    {
+      id: 'medium',
+      label: 'Medium',
+      color: '#46d9ec',
+      deep: '#0c5864',
+      glow: 'rgba(70, 217, 236, 0.72)',
+      tint: 'rgba(70, 217, 236, 0.16)',
+      pos: orbitPos(9),
+    },
+    {
+      id: 'low',
+      label: 'Low',
+      color: '#6bb594',
+      deep: '#1b5845',
+      glow: 'rgba(107, 181, 148, 0.72)',
+      tint: 'rgba(107, 181, 148, 0.15)',
+      pos: orbitPos(27),
+    },
   ];
 
-  const priorityNodes: { id: Priority; label: string; glyph: string }[] = [
-    { id: 'critical', label: 'Critical', glyph: '◆' },
-    { id: 'high', label: 'High', glyph: '◈' },
-    { id: 'medium', label: 'Medium', glyph: '✦' },
-    { id: 'low', label: 'Low', glyph: '❀' },
+  // 14 asymmetrically tilted, varied-scale stained-glass leaves looping around the halo
+  interface HaloLeaf {
+    angle: number;
+    dist: number;
+    tilt: number;
+    scale: number;
+    grad: string;
+  }
+
+  const haloLeaves: HaloLeaf[] = [
+    { angle: -158, dist: 208, tilt: 16, scale: 1.08, grad: 'capPadEmerald' },
+    { angle: -136, dist: 214, tilt: 22, scale: 0.94, grad: 'capGlassCerulean' },
+    { angle: -112, dist: 208, tilt: 14, scale: 1.15, grad: 'capGlassAmber' },
+    { angle: -86, dist: 202, tilt: 18, scale: 0.9, grad: 'capGlassAmethyst' },
+    { angle: -62, dist: 212, tilt: 25, scale: 1.12, grad: 'capPadEmerald' },
+    { angle: -38, dist: 216, tilt: 15, scale: 0.96, grad: 'capGlassCerulean' },
+    { angle: -16, dist: 210, tilt: 20, scale: 1.06, grad: 'capGlassAmber' },
+    { angle: 12, dist: 214, tilt: 24, scale: 0.92, grad: 'capGlassAmethyst' },
+    { angle: 36, dist: 210, tilt: 18, scale: 1.14, grad: 'capPadEmerald' },
+    { angle: 64, dist: 218, tilt: 22, scale: 0.92, grad: 'capGlassCerulean' },
+    { angle: 94, dist: 212, tilt: 14, scale: 1.04, grad: 'capGlassAmber' },
+    { angle: 126, dist: 216, tilt: 20, scale: 0.96, grad: 'capGlassAmethyst' },
+    { angle: 156, dist: 210, tilt: 16, scale: 1.1, grad: 'capPadEmerald' },
+    { angle: 182, dist: 214, tilt: 24, scale: 0.92, grad: 'capGlassCerulean' },
   ];
+
+  // Outward-spread veined lily pads framing the lower pond margin
+  const lilyPads = [
+    { cx: 170, cy: 466, rx: 66, ry: 26, rot: -16, grad: 'capPadEmerald', flip: 1 },
+    { cx: 670, cy: 460, rx: 68, ry: 27, rot: 14, grad: 'capPadEmerald', flip: -1 },
+    { cx: 270, cy: 504, rx: 50, ry: 20, rot: 8, grad: 'capPadTeal', flip: 1 },
+    { cx: 570, cy: 502, rx: 50, ry: 20, rot: -8, grad: 'capPadTeal', flip: -1 },
+  ];
+
+  const flankingLotuses = [
+    { cx: 160, cy: 450, scale: 0.94, grad: 'capLotusIvory', delay: 200 },
+    { cx: 680, cy: 446, scale: 0.94, grad: 'capLotusCrimson', delay: 250 },
+  ];
+
+  const activeAuraTint = $derived(
+    priorityBuds.find((b) => b.id === selectedPriority)?.tint ?? 'rgba(70, 217, 236, 0.11)'
+  );
+
+  const distillTooltip = $derived.by(() => {
+    if (selectedKind === 'note') {
+      return `Inscribe General Note${projectName ? ` (${projectName})` : ''} · ⌘↵`;
+    }
+    const projPart = `${projectCount} project${projectCount === 1 ? '' : 's'}${projectName ? ` (${projectName})` : ''}`;
+    const prioPart = selectedPriority ? ` · ${selectedPriority}` : '';
+    return `Auto-route across ${projPart}${prioPart} · ⌘↵`;
+  });
+
+  const aiTooltip = $derived(
+    aiStatus?.available
+      ? `Local AI · ${aiStatus.model}`
+      : 'Local AI · Fallback (click to configure)'
+  );
+
+  function triggerTypingEffect() {
+    if (prefersReducedMotion(reduceMotion)) return;
+    const now = Date.now();
+    if (now - lastPulseAt < 180) return;
+    lastPulseAt = now;
+    pulseEpoch += 1;
+  }
 
   function requestAnimatedClose() {
     if (!dialogEl || !dialogEl.open || closing) return;
@@ -102,13 +229,13 @@
       showSettings = false;
       selectedKind = 'task';
       selectedPriority = '';
+      pulseEpoch = 0;
       editProvider = aiConfig.provider || 'ollama';
       editEndpoint = aiConfig.endpoint || 'http://127.0.0.1:11434';
       editModel = aiConfig.model || 'qwen2.5:1.5b';
       editEnabled = aiConfig.enabled ?? true;
       openCount += 1;
       dialogEl.showModal();
-      // Immediate focus so user can type at t=0ms while the outer ring builds itself
       queueMicrotask(() => textareaEl?.focus());
       api
         .getAIStatus()
@@ -181,310 +308,569 @@
   oncancel={handleCancel}
   onclose={handleClose}
 >
+  <h1 id="capture-title" class="visually-hidden">Capture Context</h1>
+
   {#key openCount}
-    <div
+    <form
       class="capture-cosmos"
       class:is-processing={processing}
-      class:ring-paused={ringPaused}
+      class:motion-off={reduceMotion}
+      onsubmit={handleFormSubmit}
     >
-      <!-- Self-Building Maximalist Art Nouveau Zodiacal / Mucha Halo Ring -->
+      <!-- Mucha Nymphéas Halo: Multi-Layer Art Nouveau Water-Lily Mirror SVG -->
       <svg
-        class="ornate-ring-svg"
-        viewBox="0 0 820 620"
+        class="nympheas-halo-svg"
+        viewBox="0 0 840 600"
         preserveAspectRatio="xMidYMid meet"
         aria-hidden="true"
       >
         <defs>
-          <radialGradient id="capHaloCrimson" cx="50%" cy="50%" r="50%">
-            <stop offset="56%" stop-color="rgba(150, 38, 48, 0.34)" />
-            <stop offset="76%" stop-color="rgba(220, 162, 72, 0.16)" />
-            <stop offset="92%" stop-color="rgba(30, 168, 184, 0.12)" />
+          <linearGradient id="capGoldCame" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fff0bc" />
+            <stop offset="38%" stop-color="#f6d388" />
+            <stop offset="72%" stop-color="#c48a34" />
+            <stop offset="100%" stop-color="#7c521b" />
+          </linearGradient>
+          <linearGradient id="capPondDeep" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="rgba(14, 44, 52, 0.94)" />
+            <stop offset="52%" stop-color="rgba(7, 22, 28, 0.97)" />
+            <stop offset="100%" stop-color="rgba(11, 32, 36, 0.98)" />
+          </linearGradient>
+          <linearGradient id="capPadEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="rgba(64, 186, 142, 0.72)" />
+            <stop offset="55%" stop-color="rgba(26, 112, 94, 0.82)" />
+            <stop offset="100%" stop-color="rgba(10, 56, 56, 0.90)" />
+          </linearGradient>
+          <linearGradient id="capPadTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="rgba(70, 217, 236, 0.52)" />
+            <stop offset="60%" stop-color="rgba(18, 98, 108, 0.78)" />
+            <stop offset="100%" stop-color="rgba(8, 44, 54, 0.88)" />
+          </linearGradient>
+          <linearGradient id="capLotusCrimson" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffbe9e" />
+            <stop offset="45%" stop-color="#d64e52" />
+            <stop offset="100%" stop-color="#6e1a24" />
+          </linearGradient>
+          <linearGradient id="capLotusIvory" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#fff8e4" />
+            <stop offset="55%" stop-color="#f0d59c" />
+            <stop offset="100%" stop-color="#8c6838" />
+          </linearGradient>
+          <linearGradient id="capGlassAmethyst" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="rgba(176, 136, 224, 0.68)" />
+            <stop offset="100%" stop-color="rgba(74, 46, 116, 0.76)" />
+          </linearGradient>
+          <linearGradient id="capGlassAmber" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="rgba(255, 224, 142, 0.70)" />
+            <stop offset="100%" stop-color="rgba(182, 110, 36, 0.72)" />
+          </linearGradient>
+          <linearGradient id="capGlassCerulean" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="rgba(84, 228, 244, 0.68)" />
+            <stop offset="100%" stop-color="rgba(16, 96, 114, 0.78)" />
+          </linearGradient>
+          <radialGradient id="capMoodAura" cx="50%" cy="46%" r="50%">
+            <stop offset="0%" stop-color={activeAuraTint} />
+            <stop offset="68%" stop-color="rgba(246, 211, 136, 0.06)" />
             <stop offset="100%" stop-color="transparent" />
           </radialGradient>
-          <linearGradient id="capGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#ffe7a6" />
-            <stop offset="50%" stop-color="#dca248" />
-            <stop offset="100%" stop-color="#9d712d" />
-          </linearGradient>
         </defs>
 
-        <!-- Glowing crimson & gold Mucha halo backdrop -->
-        <ellipse class="ring-glow" cx="410" cy="310" rx="372" ry="282" fill="url(#capHaloCrimson)" />
+        <!-- LAYER 0 (Backmost): Priority-tinted Ambient Pond Aura -->
+        <ellipse class="halo-aura" cx="420" cy="274" rx="374" ry="270" fill="url(#capMoodAura)" />
 
-        <!-- Stage 1: Inner gilded scalloped lace ring -->
-        <g class="ring-layer layer-inner">
-          <ellipse
-            class="draw-stroke s1"
-            cx="410"
-            cy="310"
-            rx="304"
-            ry="220"
+        <!-- LAYER 1 (Strictly Behind All Petals, Mirror, & Pads): Smooth Asymmetrical Loopy Gold Ring -->
+        <g class="back-whiplash" opacity="0.88">
+          <path
+            class="anim-stem"
+            pathLength="1200"
+            d="M172 448
+               C92 384, 72 246, 128 134
+               C168 54, 248 22, 314 38
+               C352 48, 356 84, 326 88
+               C294 92, 286 52, 336 30
+               C408 -2, 548 16, 646 92
+               C738 164, 756 302, 704 402
+               C674 460, 616 492, 578 468
+               C550 450, 568 416, 600 426
+               C632 436, 634 484, 572 508
+               C482 544, 266 522, 172 448 Z"
             fill="none"
-            stroke="url(#capGoldGrad)"
-            stroke-width="2"
-            pathLength="1000"
+            stroke="url(#capGoldCame)"
+            stroke-width="2.3"
+            stroke-linecap="round"
           />
-          <ellipse
-            class="draw-stroke s1-b"
-            cx="410"
-            cy="310"
-            rx="314"
-            ry="230"
+          <path
+            class="anim-stem"
+            style="animation-delay: 120ms"
+            pathLength="1200"
+            d="M116 320
+               C86 218, 146 82, 264 42
+               C394 -2, 572 34, 672 146
+               C748 232, 742 368, 654 452
+               C586 518, 464 548, 344 532
+               C232 516, 144 420, 116 320 Z"
             fill="none"
-            stroke="rgba(246, 211, 136, 0.55)"
-            stroke-width="1"
-            stroke-dasharray="4 6"
-            pathLength="1000"
-          />
-        </g>
-
-        <!-- Stage 2: 24 radiating sunburst rays & Lavirotte wrought-iron ribs -->
-        <g class="ring-layer layer-rays" transform="translate(410 310)">
-          {#each Array(24) as _, i}
-            <line
-              class="sun-ray"
-              style="--ray-delay: {80 + i * 14}ms"
-              x1={Math.cos((i * Math.PI) / 12) * 240}
-              y1={Math.sin((i * Math.PI) / 12) * 185}
-              x2={Math.cos((i * Math.PI) / 12) * 356}
-              y2={Math.sin((i * Math.PI) / 12) * 268}
-              stroke={i % 2 === 0 ? 'rgba(246, 211, 136, 0.52)' : 'rgba(70, 217, 236, 0.34)'}
-              stroke-width={i % 2 === 0 ? '1.2' : '0.8'}
-            />
-          {/each}
-        </g>
-
-        <!-- Stage 3: Outer concentric Zodiacal double ring + botanical crest arcs -->
-        <g class="ring-layer layer-outer">
-          <ellipse
-            class="draw-stroke s3"
-            cx="410"
-            cy="310"
-            rx="354"
-            ry="264"
-            fill="none"
-            stroke="url(#capGoldGrad)"
-            stroke-width="2.4"
-            pathLength="1000"
-          />
-          <ellipse
-            class="draw-stroke s3-b"
-            cx="410"
-            cy="310"
-            rx="368"
-            ry="276"
-            fill="none"
-            stroke="rgba(70, 217, 236, 0.55)"
+            stroke="rgba(246, 211, 136, 0.36)"
             stroke-width="1.2"
-            pathLength="1000"
-          />
-          <!-- Top & bottom Lavirotte omega wrought-iron crowns -->
-          <path
-            class="draw-stroke s3-c"
-            d="M310 56 C350 22, 382 14, 410 14 C438 14, 470 22, 510 56"
-            fill="none"
-            stroke="#f6d388"
-            stroke-width="1.8"
-            pathLength="240"
-          />
-          <path
-            class="draw-stroke s3-c"
-            d="M310 564 C350 598, 382 606, 410 606 C438 606, 470 598, 510 564"
-            fill="none"
-            stroke="#f6d388"
-            stroke-width="1.8"
-            pathLength="240"
           />
         </g>
 
-        <!-- Stage 4: 12 Orbital Zodiacal Medallions blooming around the ring -->
-        <g class="ring-layer layer-medallions" transform="translate(410 310)">
-          {#each Array(12) as _, i}
-            {@const angle = (i * Math.PI) / 6 - Math.PI / 2}
-            {@const mx = Math.cos(angle) * 354}
-            {@const my = Math.sin(angle) * 264}
-            <g class="zodiac-bead" style="--bead-delay: {220 + i * 32}ms" transform="translate({mx} {my})">
-              <circle r="11" fill="rgba(10, 25, 30, 0.94)" stroke="#f6d388" stroke-width="1.4" />
-              <circle r="6.5" fill="rgba(150, 38, 48, 0.5)" stroke="#dca248" stroke-width="0.8" />
-              <circle r="2.6" fill={i % 2 === 0 ? '#46d9ec' : '#f6d388'} />
+        <!-- LAYER 2: 14 Asymmetrically Tilted & Veined Stained-Glass Leaves (outer <g> positions, inner <g> animates for WKWebView) -->
+        <g>
+          {#each haloLeaves as leaf, idx}
+            {@const rad = (leaf.angle * Math.PI) / 180}
+            {@const lx = MIRROR_CX + Math.cos(rad) * leaf.dist}
+            {@const ly = MIRROR_CY + Math.sin(rad) * (leaf.dist * 0.94)}
+            {@const rot = leaf.angle + 90 + leaf.tilt}
+            <g transform="translate({lx.toFixed(1)} {ly.toFixed(1)}) rotate({rot.toFixed(1)}) scale({leaf.scale})">
+              <g class="anim-leaf" style="animation-delay: {70 + idx * 24}ms">
+                <path
+                  d="M0 16 C-18 4, -22 -22, -4 -44 C4 -54, 10 -56, 12 -52 C22 -30, 18 2, 0 16 Z"
+                  fill="url(#{leaf.grad})"
+                  stroke="url(#capGoldCame)"
+                  stroke-width="1.35"
+                  opacity="0.84"
+                />
+                <path
+                  d="M0 14 C-1 -6, 2 -28, 9 -49"
+                  fill="none"
+                  stroke="rgba(255, 240, 188, 0.75)"
+                  stroke-width="0.95"
+                />
+                <path
+                  d="M0 2 C-7 -4, -12 -10, -14 -16 M1 -10 C-6 -16, -11 -22, -12 -28 M3 -23 C-3 -28, -6 -34, -6 -39"
+                  fill="none"
+                  stroke="rgba(255, 240, 188, 0.48)"
+                  stroke-width="0.65"
+                />
+                <path
+                  d="M1 0 C8 -5, 13 -11, 15 -18 M2 -12 C9 -17, 13 -23, 14 -30 M4 -24 C9 -29, 12 -34, 12 -40"
+                  fill="none"
+                  stroke="rgba(255, 240, 188, 0.48)"
+                  stroke-width="0.65"
+                />
+                <circle cx="5" cy="-35" r="1.7" fill="rgba(255, 250, 230, 0.72)" />
+              </g>
             </g>
           {/each}
         </g>
+
+        <!-- LAYER 3: Inner Pond-Mirror Aperture + Bioluminescent Circle Typing Shimmer -->
+        <ellipse
+          class="anim-stem mirror-bezel"
+          pathLength="1200"
+          cx={MIRROR_CX}
+          cy={MIRROR_CY}
+          rx="194"
+          ry="184"
+          fill="url(#capPondDeep)"
+          stroke="url(#capGoldCame)"
+          stroke-width="2.8"
+        />
+        {#key pulseEpoch}
+          <ellipse
+            class="rim-shimmer"
+            class:is-pulsing={pulseEpoch > 0}
+            cx={MIRROR_CX}
+            cy={MIRROR_CY}
+            rx="184"
+            ry="174"
+            fill="none"
+            stroke="#46d9ec"
+            stroke-opacity="0.35"
+            stroke-width="1.6"
+          />
+          <g class="crest-glint" class:is-pulsing={pulseEpoch > 0}>
+            <path
+              d="M420 72 A16 16 0 1 0 420 104 A11.5 11.5 0 1 1 420 72 Z"
+              fill="#fff0bc"
+              stroke="#dca248"
+              stroke-width="1"
+            />
+            <circle cx="426" cy="88" r="3" fill="#46d9ec" />
+          </g>
+        {/key}
+
+        <!-- LAYER 4: Outward-Spread Veined Lily Pads & Twin Blooming Lotuses -->
+        {#each lilyPads as pad}
+          <g transform="translate({pad.cx} {pad.cy}) rotate({pad.rot}) scale({pad.flip} 1)">
+            <path
+              d="M0 0 L{-pad.rx * 0.92} {-pad.ry * 0.25} A{pad.rx} {pad.ry} 0 1 1 {-pad.rx * 0.88} {pad.ry * 0.34} Z"
+              fill="url(#{pad.grad})"
+              stroke="url(#capGoldCame)"
+              stroke-width="1.35"
+            />
+            <g stroke="rgba(246, 211, 136, 0.44)" stroke-width="0.7" fill="none">
+              <path d="M0 0 Q{pad.rx * 0.45} {-pad.ry * 0.25}, {pad.rx * 0.88} {-pad.ry * 0.2}" />
+              <path d="M0 0 Q{pad.rx * 0.5} {pad.ry * 0.25}, {pad.rx * 0.85} {pad.ry * 0.3}" />
+              <path d="M0 0 Q{pad.rx * 0.1} {-pad.ry * 0.55}, {pad.rx * 0.2} {-pad.ry * 0.9}" />
+              <path d="M0 0 Q{-pad.rx * 0.35} {-pad.ry * 0.52}, {-pad.rx * 0.45} {-pad.ry * 0.82}" />
+              <path d="M0 0 Q{pad.rx * 0.05} {pad.ry * 0.55}, {pad.rx * 0.18} {pad.ry * 0.9}" />
+              <path d="M0 0 Q{-pad.rx * 0.35} {pad.ry * 0.5}, {-pad.rx * 0.48} {pad.ry * 0.82}" />
+            </g>
+            <circle cx={pad.rx * 0.38} cy={-pad.ry * 0.14} r="2.2" fill="rgba(255, 255, 255, 0.65)" />
+          </g>
+        {/each}
+
+        {#each flankingLotuses as lotus}
+          <g transform="translate({lotus.cx} {lotus.cy}) scale({lotus.scale})">
+            <g class="anim-leaf" style="animation-delay: {lotus.delay}ms">
+              <path d="M0 10 C-26 8, -42 -4, -46 -18 C-30 -16, -14 -8, 0 10 Z" fill="url(#capPadEmerald)" stroke="#f6d388" stroke-width="0.9" />
+              <path d="M0 10 C26 8, 42 -4, 46 -18 C30 -16, 14 -8, 0 10 Z" fill="url(#capPadEmerald)" stroke="#f6d388" stroke-width="0.9" />
+              <path d="M0 8 C-24 2, -36 -18, -32 -34 C-18 -26, -6 -10, 0 8 Z" fill="url(#{lotus.grad})" stroke="#ffe9ad" stroke-width="1" />
+              <path d="M0 8 C24 2, 36 -18, 32 -34 C18 -26, 6 -10, 0 8 Z" fill="url(#{lotus.grad})" stroke="#ffe9ad" stroke-width="1" />
+              <path d="M0 8 C-18 -2, -24 -26, -16 -42 C-6 -30, -2 -14, 0 8 Z" fill="url(#{lotus.grad})" stroke="#fff0bc" stroke-width="1.1" />
+              <path d="M0 8 C18 -2, 24 -26, 16 -42 C6 -30, 2 -14, 0 8 Z" fill="url(#{lotus.grad})" stroke="#fff0bc" stroke-width="1.1" />
+              <path d="M0 8 C-11 -10, -10 -32, 0 -48 C10 -32, 11 -10, 0 8 Z" fill="url(#{lotus.grad})" stroke="#fff0bc" stroke-width="1.2" />
+              <path d="M0 6 L0 -40 M-2 5 C-10 -12, -14 -24, -15 -36 M2 5 C10 -12, 14 -24, 15 -36" stroke="rgba(255, 240, 188, 0.48)" stroke-width="0.6" fill="none" />
+              <circle cx="0" cy="-6" r="4.5" fill="#ffe9ad" stroke="#dca248" stroke-width="0.8" />
+              <circle cx="-6" cy="-4" r="2" fill="#fff0bc" />
+              <circle cx="6" cy="-4" r="2" fill="#fff0bc" />
+              <circle cx="-3" cy="-10" r="1.8" fill="#46d9ec" />
+              <circle cx="3" cy="-10" r="1.8" fill="#46d9ec" />
+            </g>
+          </g>
+        {/each}
       </svg>
 
-      <!-- Functional Orbital Nodes mounted along the left & right arcs of the ring -->
-      <div class="orbital-rail orbital-left" role="group" aria-label="Capture type">
-        <span class="orbital-heading">Kind</span>
-        {#each kindNodes as kind, idx (kind.id)}
-          <button
-            type="button"
-            class="orbital-node"
-            class:selected={selectedKind === kind.id}
-            style="--node-delay: {260 + idx * 70}ms"
-            aria-pressed={selectedKind === kind.id}
-            onclick={() => {
-              selectedKind = kind.id;
-              textareaEl?.focus();
-            }}
-          >
-            <span class="node-glyph" aria-hidden="true">{kind.glyph}</span>
-            <span class="node-label">{kind.label}</span>
-          </button>
-        {/each}
+      <!-- Left Orbit: Enlarged Ornate Art Nouveau Stained-Glass Kind Brooches (Task & Note) -->
+      <div
+        class="orbit-slot whisper-wrap"
+        style="left: {taskPos.left}; top: {taskPos.top};"
+      >
+        <button
+          type="button"
+          class="jewel-ctrl"
+          aria-label="Capture as Task"
+          aria-pressed={selectedKind === 'task'}
+          onclick={() => {
+            selectedKind = 'task';
+            textareaEl?.focus();
+          }}
+        >
+          <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+            <!-- Ornate scalloped bronze brooch bezel -->
+            <path
+              d="M28 4 C38 8, 48 16, 50 28 C48 40, 38 48, 28 52 C18 48, 8 40, 6 28 C8 16, 18 8, 28 4 Z"
+              fill={selectedKind === 'task' ? 'rgba(18, 82, 96, 0.92)' : 'rgba(8, 24, 30, 0.94)'}
+              stroke={selectedKind === 'task' ? '#46d9ec' : '#dca248'}
+              stroke-width={selectedKind === 'task' ? '2.2' : '1.5'}
+              style={selectedKind === 'task' ? 'filter: drop-shadow(0 0 12px rgba(70, 217, 236, 0.65));' : ''}
+            />
+            <!-- Inner leaded stained-glass quatrefoil frame -->
+            <path
+              d="M28 10 C35 14, 42 20, 44 28 C42 36, 35 42, 28 46 C21 42, 14 36, 12 28 C14 20, 21 14, 28 10 Z"
+              fill={selectedKind === 'task' ? 'rgba(70, 217, 236, 0.28)' : 'rgba(14, 38, 44, 0.85)'}
+              stroke="rgba(255, 240, 188, 0.72)"
+              stroke-width="1"
+            />
+            <!-- Four-point radiant Art Nouveau star-crest -->
+            <path
+              d="M28 15 L31.2 24.8 L41 28 L31.2 31.2 L28 41 L24.8 31.2 L15 28 L24.8 24.8 Z"
+              fill={selectedKind === 'task' ? '#fff8e4' : '#f6d388'}
+              stroke="#dca248"
+              stroke-width="0.8"
+            />
+            <circle cx="28" cy="28" r="3" fill={selectedKind === 'task' ? '#46d9ec' : '#1ea8b8'} />
+            <!-- Apex & base gold beads -->
+            <circle cx="28" cy="5.5" r="2" fill="#fff0bc" />
+            <circle cx="28" cy="50.5" r="2" fill="#fff0bc" />
+          </svg>
+        </button>
+        <span class="whisper-tip">Task</span>
       </div>
 
       <div
-        class="orbital-rail orbital-right"
-        class:is-dimmed={selectedKind === 'note'}
-        role="group"
-        aria-label="Priority hint"
+        class="orbit-slot whisper-wrap"
+        style="left: {notePos.left}; top: {notePos.top};"
       >
-        <span class="orbital-heading">Priority</span>
-        {#each priorityNodes as pr, idx (pr.id)}
+        <button
+          type="button"
+          class="jewel-ctrl"
+          aria-label="Capture as General Note"
+          aria-pressed={selectedKind === 'note'}
+          onclick={() => {
+            selectedKind = 'note';
+            textareaEl?.focus();
+          }}
+        >
+          <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+            <path
+              d="M28 4 C38 8, 48 16, 50 28 C48 40, 38 48, 28 52 C18 48, 8 40, 6 28 C8 16, 18 8, 28 4 Z"
+              fill={selectedKind === 'note' ? 'rgba(92, 58, 134, 0.90)' : 'rgba(8, 24, 30, 0.94)'}
+              stroke={selectedKind === 'note' ? '#ffe9ad' : '#dca248'}
+              stroke-width={selectedKind === 'note' ? '2.2' : '1.5'}
+              style={selectedKind === 'note' ? 'filter: drop-shadow(0 0 12px rgba(176, 136, 224, 0.65));' : ''}
+            />
+            <path
+              d="M28 10 C35 14, 42 20, 44 28 C42 36, 35 42, 28 46 C21 42, 14 36, 12 28 C14 20, 21 14, 28 10 Z"
+              fill={selectedKind === 'note' ? 'rgba(176, 136, 224, 0.30)' : 'rgba(14, 38, 44, 0.85)'}
+              stroke="rgba(255, 240, 188, 0.72)"
+              stroke-width="1"
+            />
+            <!-- Illuminated botanical feather / leaf fleuron -->
+            <path
+              d="M19 37 C22 25, 29 18, 38 17 C36 27, 29 35, 19 37 Z"
+              fill={selectedKind === 'note' ? '#fff8e4' : '#f6d388'}
+              stroke="#dca248"
+              stroke-width="0.9"
+            />
+            <path d="M17 39 C23 32, 30 24, 37 18" stroke="#6e4b1c" stroke-width="1.2" stroke-linecap="round" />
+            <circle cx="28" cy="5.5" r="2" fill="#fff0bc" />
+            <circle cx="28" cy="50.5" r="2" fill="#fff0bc" />
+          </svg>
+        </button>
+        <span class="whisper-tip">Note</span>
+      </div>
+
+      <!-- Right Orbit: 4 Enlarged Faceted Art Nouveau Priority Cabochon Medallions (Equidistant from Center) -->
+      {#each priorityBuds as bud (bud.id)}
+        {@const active = selectedPriority === bud.id}
+        <div
+          class="orbit-slot whisper-wrap"
+          class:is-dimmed={selectedKind === 'note'}
+          style="left: {bud.pos.left}; top: {bud.pos.top};"
+        >
           <button
             type="button"
-            class="orbital-node prio-{pr.id}"
-            class:selected={selectedPriority === pr.id}
-            style="--node-delay: {280 + idx * 65}ms"
-            aria-pressed={selectedPriority === pr.id}
+            class="jewel-ctrl"
+            aria-label="{bud.label} priority"
+            aria-pressed={active}
+            disabled={selectedKind === 'note'}
             onclick={() => {
-              selectedPriority = selectedPriority === pr.id ? '' : pr.id;
+              selectedPriority = active ? '' : bud.id;
               textareaEl?.focus();
             }}
           >
-            <span class="node-glyph" aria-hidden="true">{pr.glyph}</span>
-            <span class="node-label">{pr.label}</span>
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <!-- Sculpted Art Nouveau bronze calyx frame -->
+              <path
+                d="M24 3 C31 9, 39 16, 39 25 C39 34, 32 42, 24 45 C16 42, 9 34, 9 25 C9 16, 17 9, 24 3 Z"
+                fill="rgba(8, 24, 30, 0.94)"
+                stroke={active ? '#fff0bc' : 'rgba(246, 211, 136, 0.72)'}
+                stroke-width={active ? '2' : '1.4'}
+                style={active ? `filter: drop-shadow(0 0 11px ${bud.glow});` : ''}
+              />
+              <!-- Faceted stained-glass jewel body -->
+              <path
+                d="M24 9 C29 14, 34 19, 34 25 C34 31.5, 29.5 37, 24 39.5 C18.5 37, 14 31.5, 14 25 C14 19, 19 14, 24 9 Z"
+                fill={active ? bud.color : bud.deep}
+                stroke={active ? '#fff8e4' : bud.color}
+                stroke-width="1.2"
+              />
+              <!-- Internal leaded-glass diamond facet -->
+              <path
+                d="M24 13 L29.5 25 L24 36 L18.5 25 Z"
+                fill={active ? 'rgba(255, 255, 255, 0.28)' : bud.color}
+                opacity={active ? '0.95' : '0.72'}
+                stroke="rgba(255, 240, 188, 0.7)"
+                stroke-width="0.8"
+              />
+              <!-- Specular jewel glint -->
+              <ellipse cx="21" cy="21" rx="2" ry="3.5" fill="rgba(255, 255, 255, 0.58)" transform="rotate(-14 21 21)" />
+              <!-- Crown & base gold filigree dots -->
+              <circle cx="24" cy="4.5" r="1.8" fill="#fff0bc" />
+              <circle cx="24" cy="43.5" r="1.6" fill="#dca248" />
+            </svg>
           </button>
-        {/each}
+          <span class="whisper-tip">{bud.label}</span>
+        </div>
+      {/each}
+
+      <!-- Upper-Right Orbit: Enlarged Tiffany Sun-Moon Astrolabe AI Button + Anchored Popover -->
+      <div
+        class="orbit-slot ai-orbit-slot whisper-wrap"
+        class:popover-open={showSettings}
+        style="left: {aiOrbPos.left}; top: {aiOrbPos.top};"
+      >
+        <button
+          type="button"
+          class="jewel-ctrl"
+          aria-label="Configure local AI model"
+          aria-expanded={showSettings}
+          onclick={() => (showSettings = !showSettings)}
+        >
+          <svg width="58" height="58" viewBox="0 0 58 58" fill="none" aria-hidden="true">
+            <!-- Rotating brass astrolabe halo -->
+            <g class="ai-orbit-ring" class:is-fast={processing}>
+              <circle
+                cx="29"
+                cy="29"
+                r="25"
+                stroke="rgba(246, 211, 136, 0.65)"
+                stroke-width="1.15"
+                stroke-dasharray="4 4"
+              />
+              <circle cx="29" cy="4" r="2.3" fill="#fff0bc" />
+              <circle cx="54" cy="29" r="2" fill={aiStatus?.available ? '#46d9ec' : '#dca248'} />
+              <circle cx="29" cy="54" r="1.8" fill="#f6d388" />
+              <circle cx="4" cy="29" r="1.8" fill="#f6d388" />
+            </g>
+            <!-- Scalloped stained-glass medallion bezel -->
+            <circle
+              cx="29"
+              cy="29"
+              r="18.5"
+              fill="rgba(8, 24, 30, 0.95)"
+              stroke={showSettings ? '#46d9ec' : '#f6d388'}
+              stroke-width="1.8"
+            />
+            <!-- Gilded crescent moon cradling the core -->
+            <path
+              d="M17 36 C13 27, 17 16, 28 14 C21 19, 20 31, 28 39 C23 40, 19 39, 17 36 Z"
+              fill="#f6d388"
+              opacity="0.92"
+            />
+            <!-- Luminous stained-glass iris core -->
+            <circle
+              cx="31"
+              cy="29"
+              r="9.2"
+              fill={aiStatus?.available ? 'rgba(70, 217, 236, 0.80)' : 'rgba(220, 162, 72, 0.78)'}
+              stroke="#fff0bc"
+              stroke-width="1.2"
+              style={aiStatus?.available
+                ? 'filter: drop-shadow(0 0 9px rgba(70, 217, 236, 0.8));'
+                : 'filter: drop-shadow(0 0 8px rgba(220, 162, 72, 0.7));'}
+            />
+            <path
+              d="M31 22.5 L32.6 27.4 L37.5 29 L32.6 30.6 L31 35.5 L29.4 30.6 L24.5 29 L29.4 27.4 Z"
+              fill="#fff8e4"
+            />
+          </svg>
+        </button>
+        <span class="whisper-tip">{aiTooltip}</span>
+
+        <!-- Anchored AI Model Picker Popover (appears beside the model button without shifting prompt text) -->
+        {#if showSettings}
+          <div class="ai-settings-popover" role="dialog" aria-label="Local AI model settings">
+            <div class="ai-settings-head">
+              <span>✦ Local AI · {aiStatus?.available ? aiStatus.model : 'Fallback'}</span>
+              <button
+                type="button"
+                class="ai-close-btn"
+                aria-label="Close AI settings"
+                onclick={() => {
+                  showSettings = false;
+                  queueMicrotask(() => textareaEl?.focus());
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            <div class="settings-row">
+              <label class="field">
+                <span class="field-label">Provider</span>
+                <select bind:value={editProvider} class="kf-select">
+                  <option value="ollama">Ollama</option>
+                  <option value="openai">OpenAI-compatible</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">Model</span>
+                <input bind:value={editModel} class="kf-input" type="text" placeholder="qwen2.5:1.5b" />
+              </label>
+            </div>
+            <div class="settings-row">
+              <label class="field">
+                <span class="field-label">Endpoint</span>
+                <input
+                  bind:value={editEndpoint}
+                  class="kf-input"
+                  type="url"
+                  placeholder="http://127.0.0.1:11434"
+                />
+              </label>
+              <button type="button" class="kf-btn kf-btn-primary save-ai-btn" onclick={saveSettings}>
+                Save
+              </button>
+            </div>
+            {#if aiStatus?.message}
+              <p class="ai-hint">{aiStatus.message}</p>
+            {/if}
+          </div>
+        {/if}
       </div>
 
-      <!-- Center Illuminated Capture Cartouche (Snaps in immediately!) -->
-      <form class="capture-cartouche" onsubmit={handleFormSubmit}>
-        <!-- Top ornate keystone filigree -->
-        <svg class="cartouche-crown" viewBox="0 0 420 20" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M12 18 Q 210 -4, 408 18" fill="none" stroke="#f6d388" stroke-width="1.5" />
-          <path d="M90 18 Q 210 2, 330 18" fill="none" stroke="rgba(70, 217, 236, 0.55)" stroke-width="1" />
-          <circle cx="210" cy="8" r="4.2" fill="#46d9ec" stroke="#f6d388" stroke-width="1.1" />
-        </svg>
+      <!-- Center Pond-Mirror Writing Surface (Centered, Zero PowerPoint Chrome) -->
+      <div class="pond-writing-aperture">
+        <label for="capture-context-input" class="visually-hidden">
+          Capture context for one or more tickets
+        </label>
+        <textarea
+          id="capture-context-input"
+          bind:this={textareaEl}
+          bind:value={rawContext}
+          class="pond-textarea"
+          rows="6"
+          disabled={processing}
+          placeholder={selectedKind === 'note'
+            ? 'Make a lasting note for this project'
+            : 'Drop a thought into the still water'}
+          oninput={triggerTypingEffect}
+          onkeydown={handleKeyDown}
+        ></textarea>
+      </div>
 
-        <header class="modal-header">
-          <div>
-            <span class="modal-eyebrow">
-              ✦ Auto-Routing · {projectCount} project{projectCount === 1 ? '' : 's'}{projectName ? ` (${projectName})` : ''}
-            </span>
-            <h1 id="capture-title" class="modal-title">Capture Context</h1>
-          </div>
-          <div class="header-right">
-            <button
-              type="button"
-              class="ai-pill"
-              class:online={aiStatus?.available}
-              onclick={() => (showSettings = !showSettings)}
-              title={aiStatus?.message ?? 'Configure local model'}
-            >
-              <span class="ai-dot"></span>
-              <span>
-                {#if aiStatus?.available}
-                  {aiStatus.model}
-                {:else}
-                  Local AI · Fallback
-                {/if}
-              </span>
-            </button>
-            <button
-              type="button"
-              class="kf-btn ring-pause-btn"
-              onclick={() => (ringPaused = !ringPaused)}
-              title={ringPaused ? 'Resume ring motion' : 'Pause ring motion'}
-              aria-label={ringPaused ? 'Play ring animation' : 'Pause ring animation'}
-            >
-              {ringPaused ? '▶' : '⏸'}
-            </button>
-            <button type="button" class="kf-btn" onclick={requestAnimatedClose}>Esc</button>
-          </div>
-        </header>
-
-        <div class="modal-body">
-          <label for="capture-context-input" class="visually-hidden">
-            Capture context for one or more tickets
-          </label>
-          <textarea
-            id="capture-context-input"
-            bind:this={textareaEl}
-            bind:value={rawContext}
-            class="kf-textarea context-box"
-            rows="5"
-            disabled={processing}
-            placeholder={selectedKind === 'note'
-              ? "Jot down a general or long-term note for this project (e.g. 'Continuously refine Art Nouveau aesthetics')…"
-              : "Dump one or more ideas for any project…\n\nMention project names to auto-route (e.g. 'For Rookery: fix wallpaper wake fade. Also in Kingfisher: add card keyboard nav.'). Distinct items split into separate tickets."}
-            onkeydown={handleKeyDown}
-          ></textarea>
-
-          {#if showSettings}
-            <div class="ai-settings">
-              <div class="settings-row">
-                <label class="field">
-                  <span class="field-label">Provider</span>
-                  <select bind:value={editProvider} class="kf-select">
-                    <option value="ollama">Ollama</option>
-                    <option value="openai">OpenAI-compatible (llama-server / LM Studio)</option>
-                  </select>
-                </label>
-                <label class="field">
-                  <span class="field-label">Model</span>
-                  <input bind:value={editModel} class="kf-input" type="text" placeholder="qwen2.5:1.5b" />
-                </label>
-              </div>
-              <div class="settings-row">
-                <label class="field">
-                  <span class="field-label">Local Endpoint</span>
-                  <input
-                    bind:value={editEndpoint}
-                    class="kf-input"
-                    type="url"
-                    placeholder="http://127.0.0.1:11434"
-                  />
-                </label>
-                <button type="button" class="kf-btn kf-btn-primary save-ai-btn" onclick={saveSettings}>
-                  Save Model
-                </button>
-              </div>
-              {#if aiStatus?.message}
-                <p class="ai-hint">{aiStatus.message}</p>
-              {/if}
-            </div>
-          {/if}
-        </div>
-
-        <footer class="modal-footer">
-          <span class="capture-hint">
-            <span class="kf-kbd">⌘Enter</span>
-            {#if selectedKind === 'note'}
-              to save → <strong>General Note</strong>
-            {:else}
-              to distill → <strong>Task</strong>{selectedPriority ? ` · ${selectedPriority}` : ''}
-            {/if}
-          </span>
-          <div class="footer-actions">
-            <button type="button" class="kf-btn" onclick={requestAnimatedClose}>Cancel</button>
-            <button
-              type="submit"
-              class="kf-btn kf-btn-primary"
-              disabled={processing || !rawContext.trim()}
+      <!-- Bottom Outward Blooming Lotus Submit Clasp -->
+      <div class="distill-clasp-anchor whisper-wrap">
+        <button
+          type="submit"
+          class="jewel-ctrl distill-btn"
+          disabled={processing || !rawContext.trim()}
+          aria-label={selectedKind === 'note' ? 'Inscribe Note' : 'Distill Task'}
+        >
+          <svg width="182" height="58" viewBox="0 0 182 58" fill="none" aria-hidden="true">
+            <path
+              d="M14 34 C36 12, 68 6, 91 6 C114 6, 146 12, 168 34 C146 48, 114 52, 91 52 C68 52, 36 48, 14 34 Z"
+              fill="rgba(8, 24, 30, 0.95)"
+              stroke="#f6d388"
+              stroke-width="2"
+            />
+            <path
+              d="M22 33 C37 22, 53 18, 64 28 C52 36, 37 38, 22 33 Z"
+              fill="#b83a44"
+              stroke="#ffe9ad"
+              stroke-width="0.9"
+            />
+            <path
+              d="M160 33 C145 22, 129 18, 118 28 C130 36, 145 38, 160 33 Z"
+              fill="#b83a44"
+              stroke="#ffe9ad"
+              stroke-width="0.9"
+            />
+            <ellipse
+              cx="91"
+              cy="29"
+              rx="40"
+              ry="15"
+              fill="rgba(22, 86, 98, 0.76)"
+              stroke="#fff0bc"
+              stroke-width="1.25"
+            />
+            <text
+              x="91"
+              y="33.5"
+              text-anchor="middle"
+              fill="#fff8e4"
+              class="clasp-label"
+              font-size="14"
+              letter-spacing="1.6"
             >
               {#if processing}
-                {selectedKind === 'note' ? '❧ Saving…' : '✦ Distilling…'}
+                {selectedKind === 'note' ? 'Saving…' : 'Distilling…'}
               {:else if selectedKind === 'note'}
-                ❧ Save Note
+                Inscribe
               {:else}
-                ✦ Distill Task
+                Distill
               {/if}
-            </button>
-          </div>
-        </footer>
-      </form>
-    </div>
+            </text>
+            <circle cx="91" cy="8" r="3.5" fill="#46d9ec" stroke="#fff0bc" stroke-width="1" />
+          </svg>
+        </button>
+        <span class="whisper-tip">{distillTooltip}</span>
+      </div>
+    </form>
   {/key}
 </dialog>
 
@@ -494,9 +880,9 @@
     border: none;
     background: transparent;
     color: var(--kf-ivory);
-    max-width: min(860px, 96vw);
+    max-width: min(880px, 96vw);
     width: 100%;
-    max-height: 92vh;
+    max-height: 94vh;
     overflow: visible;
     box-shadow: none;
   }
@@ -508,8 +894,11 @@
   }
 
   .capture-stage-dialog::backdrop {
-    background:
-      radial-gradient(ellipse at 50% 50%, rgba(18, 12, 22, 0.56), rgba(4, 10, 14, 0.78));
+    background: radial-gradient(
+      ellipse at 50% 50%,
+      rgba(12, 22, 28, 0.56),
+      rgba(4, 10, 14, 0.80)
+    );
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
   }
@@ -517,336 +906,271 @@
   .capture-cosmos {
     position: relative;
     width: 100%;
-    max-width: 820px;
-    min-height: 460px;
+    max-width: 840px;
+    aspect-ratio: 840 / 600;
+    max-height: 90vh;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 58px 124px;
+    padding: 56px 110px 84px;
   }
 
-  /* Responsive collapse of orbital rails on narrower windows */
-  @media (max-width: 780px) {
-    .capture-cosmos {
-      flex-direction: column;
-      padding: 24px 16px;
-      gap: 12px;
-      min-height: 0;
-    }
-    .orbital-rail {
-      position: static !important;
-      transform: none !important;
-      flex-direction: row !important;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-  }
-
-  .ornate-ring-svg {
+  .nympheas-halo-svg {
     position: absolute;
-    inset: -24px -12px;
-    width: calc(100% + 24px);
-    height: calc(100% + 48px);
+    inset: 0;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
     z-index: 0;
   }
 
-  /* Self-building ring animations (default static visible state; opt-in motion) */
-  .draw-stroke {
-    stroke-dasharray: 1000;
-    stroke-dashoffset: 0;
-  }
-  .s3-c {
-    stroke-dasharray: 240;
+  /* Entrance & Living Animations (opt-in when motion is allowed) */
+  .anim-stem {
+    stroke-dasharray: 1200;
     stroke-dashoffset: 0;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .capture-cosmos:not(.ring-paused) .ring-glow {
-      animation: capGlowIn 420ms ease-out both;
+    .capture-cosmos:not(.motion-off) .halo-aura {
+      animation: capAuraIn 480ms ease-out both;
     }
-    .capture-cosmos:not(.ring-paused) .s1 {
-      animation: capDraw 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    .capture-cosmos:not(.motion-off) .anim-stem {
+      animation: capStemGrow 880ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    .capture-cosmos:not(.ring-paused) .s1-b {
-      animation: capFadeScale 420ms ease-out 80ms both;
+    .capture-cosmos:not(.motion-off) .anim-leaf {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: capLeafBloom 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
-    .capture-cosmos:not(.ring-paused) .sun-ray {
-      animation: capRayBloom 360ms ease-out var(--ray-delay, 100ms) both;
+    .capture-cosmos:not(.motion-off) .rim-shimmer.is-pulsing {
+      animation: capRimPulse 680ms ease-out;
     }
-    .capture-cosmos:not(.ring-paused) .s3 {
-      animation: capDraw 560ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+    .capture-cosmos:not(.motion-off) .crest-glint.is-pulsing {
+      animation: capCrestGlint 680ms ease-out;
     }
-    .capture-cosmos:not(.ring-paused) .s3-b {
-      animation: capDraw 620ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+    .capture-cosmos:not(.motion-off) .ai-orbit-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: capLanternOrbit 22s linear infinite;
     }
-    .capture-cosmos:not(.ring-paused) .s3-c {
-      animation: capDrawShort 460ms ease-out 260ms both;
-    }
-    .capture-cosmos:not(.ring-paused) .zodiac-bead {
-      animation: capBeadPop 320ms cubic-bezier(0.16, 1, 0.3, 1) var(--bead-delay, 240ms) both;
-    }
-    .capture-cosmos:not(.ring-paused) .orbital-node {
-      animation: capNodeBloom 340ms cubic-bezier(0.16, 1, 0.3, 1) var(--node-delay, 260ms) both;
-    }
-    .capture-cosmos:not(.ring-paused) .capture-cartouche {
-      animation: capCartoucheSnap 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
-    }
-    .capture-cosmos.is-processing:not(.ring-paused) .layer-rays {
-      animation: capAlchemicalSpin 18s linear infinite;
+    .capture-cosmos:not(.motion-off) .ai-orbit-ring.is-fast {
+      animation-duration: 2.6s;
     }
   }
 
-  @keyframes capGlowIn {
+  @keyframes capAuraIn {
     from { opacity: 0; }
     to { opacity: 1; }
   }
-  @keyframes capDraw {
-    from { stroke-dashoffset: 1000; opacity: 0.3; }
+  @keyframes capStemGrow {
+    from { stroke-dashoffset: 1200; opacity: 0.12; }
     to { stroke-dashoffset: 0; opacity: 1; }
   }
-  @keyframes capDrawShort {
-    from { stroke-dashoffset: 240; opacity: 0; }
-    to { stroke-dashoffset: 0; opacity: 1; }
-  }
-  @keyframes capFadeScale {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-  @keyframes capRayBloom {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-  @keyframes capBeadPop {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-  @keyframes capNodeBloom {
-    from { opacity: 0; transform: scale(0.82); }
+  @keyframes capLeafBloom {
+    from { opacity: 0; transform: scale(0.74); }
     to { opacity: 1; transform: scale(1); }
   }
-  @keyframes capCartoucheSnap {
-    from { opacity: 0; transform: scale(0.96); }
-    to { opacity: 1; transform: scale(1); }
+  @keyframes capRimPulse {
+    0% {
+      stroke-opacity: 0.35;
+      filter: drop-shadow(0 0 2px rgba(70, 217, 236, 0.2));
+    }
+    35% {
+      stroke-opacity: 0.95;
+      filter: drop-shadow(0 0 12px rgba(70, 217, 236, 0.8));
+    }
+    100% {
+      stroke-opacity: 0.35;
+      filter: drop-shadow(0 0 2px rgba(70, 217, 236, 0.2));
+    }
   }
-  @keyframes capAlchemicalSpin {
-    from { transform: translate(410px, 310px) rotate(0deg); }
-    to { transform: translate(410px, 310px) rotate(360deg); }
+  @keyframes capCrestGlint {
+    0% { filter: drop-shadow(0 0 2px rgba(255, 240, 188, 0.2)); }
+    40% { filter: drop-shadow(0 0 14px rgba(255, 240, 188, 0.95)); }
+    100% { filter: drop-shadow(0 0 2px rgba(255, 240, 188, 0.2)); }
+  }
+  @keyframes capLanternOrbit {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
   }
 
-  /* Functional orbital node rails flanking the capture cartouche */
-  .orbital-rail {
+  /* Consistent Radial Orbital Slots */
+  .orbit-slot {
     position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    z-index: 3;
-  }
-
-  .orbital-left {
-    left: 6px;
-    align-items: flex-end;
-  }
-
-  .orbital-right {
-    right: 6px;
-    align-items: flex-start;
+    transform: translate(-50%, -50%);
+    z-index: 20;
     transition: opacity 180ms ease;
   }
 
-  .orbital-right.is-dimmed {
-    opacity: 0.3;
+  .orbit-slot.is-dimmed {
+    opacity: 0.26;
     pointer-events: none;
   }
 
-  .orbital-heading {
-    font-family: var(--font-mono);
-    font-size: 9.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.16em;
-    color: var(--kf-ochre);
-    opacity: 0.88;
-    padding: 0 6px;
+  .ai-orbit-slot {
+    z-index: 30;
   }
 
-  .orbital-node {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 11px;
-    border-radius: 999px;
-    border: 1.5px solid rgba(246, 211, 136, 0.56);
-    background: linear-gradient(160deg, rgba(16, 40, 46, 0.94), rgba(8, 20, 24, 0.96));
-    color: var(--kf-ivory-soft);
-    font-family: var(--font-mono);
-    font-size: 11px;
+  /* Sculpted Art Nouveau SVG Controls */
+  .jewel-ctrl {
+    display: block;
+    background: transparent;
+    border: none;
+    padding: 0;
     cursor: pointer;
-    box-shadow:
-      0 6px 18px rgba(0, 0, 0, 0.48),
-      inset 0 1px 0 rgba(246, 211, 136, 0.28);
-    transition: border-color 140ms ease, background 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, opacity 160ms ease;
   }
 
-  .orbital-node:hover {
-    border-color: var(--kf-ochre);
-    color: var(--kf-ivory);
-    transform: scale(1.04);
+  .jewel-ctrl:hover:not(:disabled) {
+    transform: scale(1.1);
+    filter: brightness(1.18) drop-shadow(0 0 10px rgba(246, 211, 136, 0.55));
   }
 
-  .orbital-node:focus-visible {
+  .jewel-ctrl:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  .jewel-ctrl:focus-visible {
     outline: 2.5px solid var(--kf-cerulean);
-    outline-offset: 2px;
+    outline-offset: 4px;
+    border-radius: 999px;
   }
 
-  .orbital-node.selected {
-    border-color: var(--kf-cerulean);
-    background: linear-gradient(135deg, rgba(30, 168, 184, 0.45), rgba(150, 38, 48, 0.34));
-    color: #ffffff;
-    box-shadow:
-      0 0 18px rgba(70, 217, 236, 0.36),
-      inset 0 1px 0 rgba(246, 211, 136, 0.5);
+  .distill-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
-  .node-glyph {
-    color: var(--prio-color, var(--kf-ochre));
+  .clasp-label {
+    font-family: var(--font-display);
+  }
+
+  /* Subtle hover whisper tooltips (every .whisper-wrap is already positioned via .orbit-slot or .distill-clasp-anchor) */
+  .whisper-tip {
+    position: absolute;
+    bottom: calc(100% + 7px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(6, 18, 22, 0.96);
+    border: 1px solid rgba(246, 211, 136, 0.58);
+    color: var(--kf-ochre);
+    font-family: var(--font-mono);
     font-size: 11px;
+    letter-spacing: 0.04em;
+    transition: opacity 140ms ease, transform 140ms ease;
+    z-index: 40;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
   }
 
-  /* Center Illuminated Mucha Cartouche */
-  .capture-cartouche {
+  .whisper-wrap:not(.popover-open):hover .whisper-tip,
+  .whisper-wrap:not(.popover-open):focus-within .whisper-tip {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .distill-clasp-anchor {
+    position: absolute;
+    bottom: 2%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 22;
+  }
+
+  /* Center Pond-Mirror Writing Aperture */
+  .pond-writing-aperture {
     position: relative;
-    z-index: 2;
+    z-index: 10;
     width: 100%;
-    max-width: 550px;
+    max-width: 318px;
+    margin-top: -24px;
     display: flex;
     flex-direction: column;
-    border-radius: 26px 26px 20px 20px;
-    border: 2px solid var(--kf-lead-gold-bright);
-    background:
-      radial-gradient(ellipse at 20% 0%, rgba(70, 217, 236, 0.2), transparent 55%),
-      radial-gradient(ellipse at 85% 100%, rgba(150, 38, 48, 0.22), transparent 55%),
-      linear-gradient(165deg, rgba(14, 36, 42, 0.97) 0%, rgba(7, 19, 24, 0.99) 100%);
-    box-shadow:
-      0 26px 68px rgba(0, 0, 0, 0.78),
-      0 0 28px rgba(220, 162, 72, 0.18),
-      inset 0 0 0 4px rgba(220, 162, 72, 0.14),
-      inset 0 0 0 6px rgba(150, 38, 48, 0.18),
-      inset 0 1px 0 rgba(246, 211, 136, 0.48);
-    overflow: hidden;
+    align-items: center;
   }
 
-  .cartouche-crown {
+  .pond-textarea {
     width: 100%;
-    height: 18px;
-    display: block;
-    flex-shrink: 0;
+    min-height: 156px;
+    max-height: 240px;
+    padding: 12px 8px;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    color: var(--kf-ivory);
+    caret-color: var(--kf-cerulean);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.65;
+    text-align: center;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    overflow-y: auto;
   }
 
-  .modal-header {
+  .pond-textarea::placeholder {
+    color: rgba(222, 210, 188, 0.48);
+    font-style: italic;
+    font-family: var(--font-display);
+    text-align: center;
+  }
+
+  /* Floating AI Model Picker Popover anchored beside the Model Button */
+  .ai-settings-popover {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 312px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 13px 14px 14px;
+    border-radius: 16px;
+    border: 1.5px solid rgba(246, 211, 136, 0.68);
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(70, 217, 236, 0.16), transparent 60%),
+      radial-gradient(ellipse at 90% 100%, rgba(220, 162, 72, 0.14), transparent 55%),
+      rgba(6, 18, 23, 0.97);
+    box-shadow:
+      0 18px 42px rgba(0, 0, 0, 0.8),
+      0 0 24px rgba(70, 217, 236, 0.16),
+      inset 0 0 0 3px rgba(220, 162, 72, 0.12),
+      inset 0 1px 0 rgba(255, 240, 188, 0.36);
+    z-index: 45;
+  }
+
+  .ai-settings-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 4px 20px 12px;
-    border-bottom: 1px solid rgba(246, 211, 136, 0.28);
-  }
-
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .modal-eyebrow {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    color: var(--kf-cerulean);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .modal-title {
-    margin: 2px 0 0;
-    font-family: var(--font-display);
-    font-size: 21px;
-    font-weight: 600;
-    color: var(--kf-ochre);
-    letter-spacing: 0.06em;
-  }
-
-  .ai-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(217, 161, 74, 0.42);
-    background: rgba(8, 22, 26, 0.72);
-    color: var(--kf-ivory-soft);
+    padding-bottom: 7px;
+    border-bottom: 1px solid rgba(246, 211, 136, 0.24);
     font-family: var(--font-mono);
     font-size: 11px;
+    color: var(--kf-ochre);
+  }
+
+  .ai-close-btn {
+    background: transparent;
+    border: none;
+    color: var(--kf-ivory-dim);
     cursor: pointer;
-    transition: border-color 140ms ease, color 140ms ease;
+    font-size: 12px;
+    padding: 0 4px;
+    line-height: 1;
   }
 
-  .ai-pill:hover {
-    border-color: var(--kf-ochre);
+  .ai-close-btn:hover {
     color: var(--kf-ivory);
-  }
-
-  .ai-pill.online {
-    border-color: rgba(65, 211, 230, 0.62);
-    color: #b7eef5;
-  }
-
-  .ai-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--kf-gold);
-  }
-
-  .ai-pill.online .ai-dot {
-    background: var(--kf-cerulean);
-    box-shadow: 0 0 8px var(--kf-cerulean);
-  }
-
-  .ring-pause-btn {
-    padding: 4px 8px;
-    font-size: 11px;
-    color: var(--kf-ochre);
-  }
-
-  .modal-body {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px 20px;
-  }
-
-  .context-box {
-    min-height: 130px;
-    font-size: 14px;
-    line-height: 1.55;
-    padding: 12px 14px;
-    border-color: rgba(246, 211, 136, 0.44);
-  }
-
-  .ai-settings {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px;
-    border-radius: 10px;
-    border: 1px solid rgba(217, 161, 74, 0.28);
-    background: rgba(6, 17, 20, 0.72);
   }
 
   .settings-row {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     align-items: flex-end;
   }
 
@@ -855,48 +1179,89 @@
     flex-direction: column;
     gap: 4px;
     flex: 1;
+    min-width: 0;
   }
 
   .field-label {
-    font-size: 10.5px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.09em;
     color: var(--kf-ivory-dim);
   }
 
+  .ai-settings-popover :global(.kf-select),
+  .ai-settings-popover :global(.kf-input) {
+    height: 34px;
+    line-height: 1.2;
+    padding: 0 10px;
+    font-size: 12.5px;
+    border-radius: 8px;
+    border: 1px solid rgba(220, 162, 72, 0.42);
+    background-color: rgba(10, 28, 34, 0.94);
+    color: var(--kf-ivory);
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  .ai-settings-popover :global(.kf-select) {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 26px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23f6d388' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    cursor: pointer;
+  }
+
+  .ai-settings-popover :global(.kf-select:focus),
+  .ai-settings-popover :global(.kf-input:focus) {
+    outline: none;
+    border-color: var(--kf-cerulean);
+    box-shadow: 0 0 0 2px rgba(70, 217, 236, 0.22);
+  }
+
   .save-ai-btn {
-    height: 36px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 8px;
     flex-shrink: 0;
   }
 
   .ai-hint {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 10px;
     color: var(--kf-ivory-dim);
+    line-height: 1.4;
   }
 
-  .modal-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 20px 16px;
-    border-top: 1px solid rgba(246, 211, 136, 0.24);
-  }
-
-  .capture-hint {
-    font-size: 11.5px;
-    color: var(--kf-ivory-dim);
-  }
-
-  .capture-hint strong {
-    color: var(--kf-ochre);
-    font-family: var(--font-mono);
-    font-weight: 500;
-  }
-
-  .footer-actions {
-    display: flex;
-    gap: 10px;
+  /* Responsive fallback for narrow windows */
+  @media (max-width: 740px) {
+    .capture-cosmos {
+      aspect-ratio: auto;
+      min-height: 460px;
+      flex-direction: column;
+      padding: 28px 18px 24px;
+      gap: 12px;
+    }
+    .orbit-slot:not(.ai-orbit-slot) {
+      position: static;
+      transform: none;
+    }
+    .ai-orbit-slot {
+      left: auto !important;
+      top: 12px !important;
+      right: 12px;
+      transform: none;
+    }
+    .distill-clasp-anchor {
+      position: static;
+      transform: none;
+    }
+    .pond-writing-aperture {
+      margin-top: 0;
+      max-width: 90%;
+    }
   }
 </style>
