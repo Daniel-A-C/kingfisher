@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { edgeHighlight } from '../lib/edgeHighlight';
   import type { Board, Note, Task } from '../lib/types';
 
   interface Props {
@@ -151,6 +152,7 @@
                 class="kf-specimen pinned prio-{task.priority}"
                 class:is-flight={task.status === 'active'}
                 class:is-landing={Boolean(landingIDs[task.id])}
+                use:edgeHighlight
               >
                 {#each ['tl', 'tr', 'bl', 'br'] as corner}
                   <svg class="spec-filigree {corner}" viewBox="0 0 24 24" aria-hidden="true">
@@ -237,6 +239,7 @@
             <article
               class="kf-specimen prio-{task.priority}"
               class:is-landing={Boolean(landingIDs[task.id])}
+              use:edgeHighlight
             >
               {#each ['tl', 'tr', 'bl', 'br'] as corner}
                 <svg class="spec-filigree {corner}" viewBox="0 0 24 24" aria-hidden="true">
@@ -313,7 +316,7 @@
 
         <div class="notes-grid">
           {#each notes as note (note.id)}
-            <article class="kf-note-card">
+            <article class="kf-note-card" use:edgeHighlight>
               {#if editingNoteID === note.id}
                 <textarea
                   class="kf-textarea note-edit-input"
@@ -830,6 +833,7 @@
   }
 
   .kf-note-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 6px;

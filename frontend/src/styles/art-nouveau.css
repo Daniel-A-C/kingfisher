@@ -875,6 +875,18 @@ dialog::backdrop {
   letter-spacing: 0.02em;
 }
 
+/* Perimeter edge-entry hover light ripple overlay (driven by edgeHighlight.ts) */
+.kf-edge-ripple {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+
 /* Priority tokens */
 .prio-critical { --prio-color: var(--kf-vermilion); }
 .prio-high     { --prio-color: var(--kf-gold); }

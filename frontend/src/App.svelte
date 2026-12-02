@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api, subscribeEvents } from './lib/api';
   import { createBreathWaveController } from './lib/breathWave';
+  import { tapestryRipple } from './lib/tapestryRipple';
   import {
     CORNER_EXPAND_MS,
     CORNER_RETRACT_MS,
@@ -732,7 +733,13 @@
   class:fully-transparent={appState.preferences.opacity <= 0.001}
 >
   <!-- Horta Whiplash & Mucha Celestial Stained-Glass Backdrop Tapestry -->
-  <svg class="kf-tapestry" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <svg
+    class="kf-tapestry"
+    viewBox="0 0 1400 900"
+    preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true"
+    use:tapestryRipple
+  >
     <defs>
       <radialGradient id="kfTapestryHalo" cx="50%" cy="46%" r="48%">
         <stop offset="0%" stop-color="rgba(150, 38, 48, 0.24)" />
@@ -740,6 +747,34 @@
         <stop offset="78%" stop-color="rgba(30, 168, 184, 0.08)" />
         <stop offset="100%" stop-color="transparent" />
       </radialGradient>
+      <radialGradient id="kfTapestryProxGrad" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
+        <stop offset="48%" stop-color="#ffffff" stop-opacity="0.28" />
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+      </radialGradient>
+      <radialGradient id="kfTapestryRingGrad" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+        <stop offset="56%" stop-color="#ffffff" stop-opacity="0" />
+        <stop offset="76%" stop-color="#ffffff" stop-opacity="0.52" />
+        <stop offset="86%" stop-color="#ffffff" stop-opacity="0.95" />
+        <stop offset="94%" stop-color="#ffffff" stop-opacity="0.34" />
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+      </radialGradient>
+      <mask id="kfTapestryRippleMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1400" height="900">
+        <rect x="0" y="0" width="1400" height="900" fill="#000000" />
+        <circle
+          id="kfTapestryProxCircle"
+          cx="700"
+          cy="450"
+          r="210"
+          fill="url(#kfTapestryProxGrad)"
+          opacity="0"
+        />
+        <circle class="kf-tapestry-ring-circle" cx="700" cy="450" r="22" fill="url(#kfTapestryRingGrad)" opacity="0" />
+        <circle class="kf-tapestry-ring-circle" cx="700" cy="450" r="22" fill="url(#kfTapestryRingGrad)" opacity="0" />
+        <circle class="kf-tapestry-ring-circle" cx="700" cy="450" r="22" fill="url(#kfTapestryRingGrad)" opacity="0" />
+        <circle class="kf-tapestry-ring-circle" cx="700" cy="450" r="22" fill="url(#kfTapestryRingGrad)" opacity="0" />
+      </mask>
     </defs>
     <!-- Central Mucha zodiacal watermark ring -->
     <circle cx="700" cy="430" r="340" fill="url(#kfTapestryHalo)" />
@@ -759,6 +794,24 @@
       stroke="rgba(70, 217, 236, 0.11)"
       stroke-width="1.6"
     />
+    <!-- Subtle mouse-reactive luminous ripple layer masked strictly onto the filigree lines -->
+    <g mask="url(#kfTapestryRippleMask)">
+      <circle cx="700" cy="430" r="320" fill="none" stroke="rgba(255, 238, 182, 0.56)" stroke-width="2.1" />
+      <circle cx="700" cy="430" r="292" fill="none" stroke="rgba(246, 211, 136, 0.48)" stroke-width="1.6" stroke-dasharray="6 8" />
+      <circle cx="700" cy="430" r="248" fill="none" stroke="rgba(130, 238, 252, 0.36)" stroke-width="1.6" />
+      <path
+        d="M-20 760 C 180 620, 260 440, 420 490 C 560 530, 510 740, 700 680 C 890 620, 840 430, 1010 470 C 1170 510, 1240 660, 1420 590"
+        fill="none"
+        stroke="rgba(255, 234, 174, 0.54)"
+        stroke-width="3"
+      />
+      <path
+        d="M-20 260 C 200 180, 310 340, 480 230 C 620 140, 780 140, 920 230 C 1090 340, 1200 180, 1420 260"
+        fill="none"
+        stroke="rgba(130, 238, 252, 0.38)"
+        stroke-width="2.2"
+      />
+    </g>
   </svg>
 
   <!-- Inside-Out Radial Stained-Glass Breathing Wave (Origin & Outer Edge Shimmer) -->

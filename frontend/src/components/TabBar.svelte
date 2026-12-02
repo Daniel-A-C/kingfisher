@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { edgeHighlight } from "../lib/edgeHighlight";
   import type { Board } from "../lib/types";
 
   interface Props {
@@ -582,7 +583,7 @@
         </svg>
 
         <!-- Arched Stained-Glass Cameo Lunette Body -->
-        <div class="tab-cameo-shell">
+        <div class="tab-cameo-shell" use:edgeHighlight>
           <svg
             class="tab-glass-lattice"
             viewBox="0 0 160 36"

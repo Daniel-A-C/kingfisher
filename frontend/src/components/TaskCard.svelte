@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { edgeHighlight } from '../lib/edgeHighlight';
   import type { Task } from '../lib/types';
 
   interface Props {
@@ -23,6 +24,7 @@
   class:in-flight={isActiveColumn}
   draggable="true"
   ondragstart={(e) => onDragStart(task, e)}
+  use:edgeHighlight
 >
   <!-- 4-corner gilded Art Nouveau acanthus specimen-plate brackets -->
   {#each ['tl', 'tr', 'bl', 'br'] as corner}

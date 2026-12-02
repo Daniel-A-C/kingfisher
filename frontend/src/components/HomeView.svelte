@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { edgeHighlight } from '../lib/edgeHighlight';
   import type { ProjectOverview } from '../lib/types';
 
   interface Props {
@@ -380,6 +381,7 @@
           class="project-card"
           class:is-open={proj.is_open}
           class:is-active={proj.is_active}
+          use:edgeHighlight
         >
           <!-- Decorative Art Nouveau top arch accent -->
           <svg class="card-arch-ornament" viewBox="0 0 280 14" preserveAspectRatio="none" aria-hidden="true">
