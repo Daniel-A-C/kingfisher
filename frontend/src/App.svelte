@@ -76,6 +76,7 @@
   let toastTimer: number | undefined;
   let chroniclePulse = $state(false);
   let chroniclePulseTimer: number | undefined;
+  let birdFlapTick = $state(0);
   let undoStack = $state<UndoEntry[]>([]);
   let shellEl: HTMLElement | null = $state(null);
   const breathWave = createBreathWaveController();
@@ -233,6 +234,7 @@
   }
 
   function toggleHomeMenu() {
+    birdFlapTick += 1;
     if (showingHome && activeBoard) {
       closeHomeMenu();
     } else {
@@ -852,6 +854,7 @@
     openTabs={appState.open_tabs}
     activeTab={appState.active_tab}
     homeActive={showingHome}
+    {birdFlapTick}
     boards={appState.boards}
     onToggleHome={toggleHomeMenu}
     onSelectTab={handleSelectTab}

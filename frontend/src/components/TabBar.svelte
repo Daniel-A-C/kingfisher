@@ -7,6 +7,7 @@
     openTabs: string[];
     activeTab: string;
     homeActive: boolean;
+    birdFlapTick?: number;
     boards: Record<string, Board>;
     onToggleHome: () => void;
     onSelectTab: (path: string) => void;
@@ -19,6 +20,7 @@
     openTabs,
     activeTab,
     homeActive,
+    birdFlapTick = 0,
     boards,
     onToggleHome,
     onSelectTab,
@@ -46,7 +48,12 @@
   }
 
   let birdFlapping = $state(false);
+  let birdHoverFlapping = $state(false);
   let flapTimer: number | undefined;
+  let flapRaf: number | undefined;
+  let hoverFlapTimer: number | undefined;
+  let hoverFlapRaf: number | undefined;
+  let lastFlapTick = 0;
   let tabsNavEl: HTMLElement | null = $state(null);
 
   $effect(() => {
@@ -65,21 +72,73 @@
     });
   });
 
-  function handleBrandClick() {
+  function clearHoverFlap() {
+    if (hoverFlapTimer !== undefined) {
+      window.clearTimeout(hoverFlapTimer);
+      hoverFlapTimer = undefined;
+    }
+    if (hoverFlapRaf !== undefined) {
+      window.cancelAnimationFrame(hoverFlapRaf);
+      hoverFlapRaf = undefined;
+    }
+    birdHoverFlapping = false;
+  }
+
+  function triggerBirdFlap() {
+    clearHoverFlap();
     birdFlapping = false;
-    if (flapTimer !== undefined) window.clearTimeout(flapTimer);
-    requestAnimationFrame(() => {
+    if (flapTimer !== undefined) {
+      window.clearTimeout(flapTimer);
+      flapTimer = undefined;
+    }
+    if (flapRaf !== undefined) {
+      window.cancelAnimationFrame(flapRaf);
+      flapRaf = undefined;
+    }
+    flapRaf = requestAnimationFrame(() => {
+      flapRaf = undefined;
       birdFlapping = true;
       flapTimer = window.setTimeout(() => {
         birdFlapping = false;
         flapTimer = undefined;
-      }, 540);
+      }, 580);
     });
+  }
+
+  $effect(() => {
+    const tick = birdFlapTick;
+    if (tick > lastFlapTick) {
+      lastFlapTick = tick;
+      triggerBirdFlap();
+    }
+  });
+
+  function handleBrandPointerEnter() {
+    if (birdFlapping) return;
+    clearHoverFlap();
+    hoverFlapRaf = requestAnimationFrame(() => {
+      hoverFlapRaf = undefined;
+      if (birdFlapping) return;
+      birdHoverFlapping = true;
+      hoverFlapTimer = window.setTimeout(() => {
+        birdHoverFlapping = false;
+        hoverFlapTimer = undefined;
+      }, 690);
+    });
+  }
+
+  function handleBrandPointerLeave() {
+    clearHoverFlap();
+  }
+
+  function handleBrandClick() {
     onToggleHome();
   }
 
   onDestroy(() => {
+    clearHoverFlap();
     if (flapTimer !== undefined) window.clearTimeout(flapTimer);
+    if (flapRaf !== undefined) window.cancelAnimationFrame(flapRaf);
   });
 </script>
 
@@ -188,9 +247,12 @@
       class="corner-medallion-btn brand-medallion-btn"
       class:home-active={homeActive}
       class:is-flapping={birdFlapping}
+      class:is-hover-flapping={birdHoverFlapping}
       style="--wails-draggable: no-drag"
       aria-pressed={homeActive}
       title="Home Menu — Project Overview (⌘0 / ⌘⇧H)"
+      onpointerenter={handleBrandPointerEnter}
+      onpointerleave={handleBrandPointerLeave}
       onclick={handleBrandClick}
     >
       <svg
@@ -1144,23 +1206,23 @@
 
   @media (prefers-reduced-motion: no-preference) {
     /* Hover: poised, buoyant double wing-flutter */
-    .brand-medallion-btn:hover:not(.is-flapping) .kf-bird-body {
+    .brand-medallion-btn.is-hover-flapping:not(.is-flapping) .kf-bird-body {
       animation: kfBirdHoverBody 620ms ease-in-out both;
     }
 
-    .brand-medallion-btn:hover:not(.is-flapping) .kf-bird-wing-covert {
+    .brand-medallion-btn.is-hover-flapping:not(.is-flapping) .kf-bird-wing-covert {
       animation: kfBirdHoverWingCovert 620ms ease-in-out 0ms both;
     }
 
-    .brand-medallion-btn:hover:not(.is-flapping) .kf-bird-wing-mid {
+    .brand-medallion-btn.is-hover-flapping:not(.is-flapping) .kf-bird-wing-mid {
       animation: kfBirdHoverWingMid 620ms ease-in-out 24ms both;
     }
 
-    .brand-medallion-btn:hover:not(.is-flapping) .kf-bird-wing-outer {
+    .brand-medallion-btn.is-hover-flapping:not(.is-flapping) .kf-bird-wing-outer {
       animation: kfBirdHoverWingOuter 620ms ease-in-out 48ms both;
     }
 
-    .brand-medallion-btn:hover:not(.is-flapping) .kf-bird-tail {
+    .brand-medallion-btn.is-hover-flapping:not(.is-flapping) .kf-bird-tail {
       animation: kfBirdHoverTail 620ms ease-in-out 20ms both;
     }
 
