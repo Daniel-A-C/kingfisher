@@ -92,7 +92,7 @@
   bind:this={dialogEl}
   class="kf-dialog"
   aria-labelledby="switcher-title"
-  {...({ closedby: 'any' } as Record<string, string>)}
+  closedby="any"
   onclose={handleClose}
 >
   <div class="switcher-wrap">
@@ -119,15 +119,24 @@
         bind:value={query}
         class="kf-input"
         type="search"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="switcher-project-listbox"
+        aria-activedescendant={filtered[selectedIdx] ? `switcher-opt-${selectedIdx}` : undefined}
+        aria-label="Filter projects"
         placeholder="Fuzzy jump to a project..."
         onkeydown={handleKeyDown}
       />
     </div>
 
-    <ul class="project-list kf-scroll">
+    <ul id="switcher-project-listbox" role="listbox" class="project-list kf-scroll">
       {#each filtered as proj, idx (proj.path)}
         {@const isOpen = openTabs.includes(proj.path)}
-        <li>
+        <li
+          id="switcher-opt-{idx}"
+          role="option"
+          aria-selected={idx === selectedIdx}
+        >
           <button
             type="button"
             class="project-item"

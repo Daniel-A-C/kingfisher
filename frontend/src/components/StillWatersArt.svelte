@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { isElementReducedMotion } from '../lib/motion';
+
   interface ClickFx {
     id: number;
     x: number;
@@ -8,15 +11,17 @@
   let svgEl: SVGSVGElement | undefined = $state();
   let clickEffects = $state<ClickFx[]>([]);
   let nextFxId = 1;
+  const fxTimers = new Set<number>();
 
-  function prefersReducedMotion(): boolean {
-    if (typeof window === 'undefined') return false;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
-    return Boolean(svgEl?.closest('.reduce-motion'));
-  }
+  onDestroy(() => {
+    for (const id of fxTimers) {
+      window.clearTimeout(id);
+    }
+    fxTimers.clear();
+  });
 
   function handleArtClick(e: MouseEvent) {
-    if (!svgEl || prefersReducedMotion()) return;
+    if (!svgEl || isElementReducedMotion(svgEl)) return;
     const ctm = svgEl.getScreenCTM();
     if (!ctm) return;
 
@@ -28,9 +33,11 @@
     const id = nextFxId++;
     clickEffects = [...clickEffects, { id, x: svgPt.x, y: svgPt.y }];
 
-    window.setTimeout(() => {
+    const timerId = window.setTimeout(() => {
+      fxTimers.delete(timerId);
       clickEffects = clickEffects.filter((fx) => fx.id !== id);
     }, 1050);
+    fxTimers.add(timerId);
   }
 </script>
 

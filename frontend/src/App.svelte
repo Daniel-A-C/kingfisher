@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { api, subscribeEvents } from './lib/api';
   import { createBreathWaveController } from './lib/breathWave';
+  import { DEFAULT_AI_CONFIG } from './lib/motion';
   import { tapestryRipple } from './lib/tapestryRipple';
   import {
     CORNER_EXPAND_MS,
@@ -45,18 +46,15 @@
       reduce_motion: false,
       show_header_opacity: false,
       scan_dirs: ['~/Documents/programs'],
-      ai: {
-        enabled: true,
-        provider: 'ollama',
-        endpoint: 'http://127.0.0.1:11434',
-        model: 'qwen2.5:1.5b',
-      },
+      ai: { ...DEFAULT_AI_CONFIG },
     },
   });
 
   let switcherOpen = $state(false);
   let settingsOpen = $state(false);
+  let settingsRecording = $state(false);
   let captureOpen = $state(false);
+  let isWindowHidden = $state(false);
   let homeOpen = $state(false);
   let chronicleOpen = $state(false);
   let projectOverviews = $state<ProjectOverview[]>([]);
@@ -195,12 +193,15 @@
   $effect(() => {
     const tr = viewTransition;
     if (!tr) return;
-    const targetEl = tr.direction === 'expand' ? activePaneEl : retractPaneEl;
+    const { targetEl, arcEl } = untrack(() => ({
+      targetEl: tr.direction === 'expand' ? activePaneEl : retractPaneEl,
+      arcEl: arcSweepEl,
+    }));
     const durationMs = tr.direction === 'expand' ? CORNER_EXPAND_MS : CORNER_RETRACT_MS;
     const trId = tr.id;
     return runIrisAnimation({
       targetEl,
-      arcEl: arcSweepEl,
+      arcEl,
       direction: tr.direction,
       durationMs,
       onDone: () => {
@@ -327,8 +328,8 @@
 
       const keys = resolveKeybindings(appState.preferences.keybindings);
 
-      // When Settings modal is open and user is recording a shortcut, let Settings handle the keydown
-      if (settingsOpen && !matchesBinding(e, keys.settings)) {
+      // When Settings modal is open, let it handle keys (including its own binding while recording)
+      if (settingsOpen && (settingsRecording || !matchesBinding(e, keys.settings))) {
         return;
       }
 
@@ -412,7 +413,7 @@
         if (appState.active_tab) {
           handleCloseTab(appState.active_tab);
         } else {
-          api.hideWindow();
+          api.hideWindow().catch(() => {});
         }
         return;
       }
@@ -457,28 +458,40 @@
           } else if (homeOpen && activeBoard) {
             closeHomeMenu();
           } else {
-            api.hideWindow();
+            api.hideWindow().catch(() => {});
           }
         }
       }
     };
+
+    const onVisibilityChange = () => {
+      isWindowHidden = document.hidden;
+    };
+    isWindowHidden = document.hidden;
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     window.addEventListener('keydown', onKeyDown);
     return () => {
       unsub();
       breathWave.cleanup();
       clearViewTransition();
+      if (toastTimer) window.clearTimeout(toastTimer);
       if (chroniclePulseTimer) window.clearTimeout(chroniclePulseTimer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('keydown', onKeyDown);
     };
   });
 
   async function handleSelectTab(path: string) {
-    clearViewTransition();
-    selectedTaskID = null;
-    homeOpen = false;
-    chronicleOpen = false;
-    appState = await api.setActiveTab(path);
+    try {
+      clearViewTransition();
+      selectedTaskID = null;
+      homeOpen = false;
+      chronicleOpen = false;
+      appState = await api.setActiveTab(path);
+    } catch (err) {
+      showToast(`Could not switch tab: ${err}`);
+    }
   }
 
   async function handleOpenProject(path: string) {
@@ -494,10 +507,14 @@
   }
 
   async function handleCloseTab(path: string) {
-    selectedTaskID = null;
-    appState = await api.closeProjectTab(path);
-    if (!appState.active_tab && appState.projects.length > 0) {
-      refreshProjectOverviews();
+    try {
+      selectedTaskID = null;
+      appState = await api.closeProjectTab(path);
+      if (!appState.active_tab && appState.projects.length > 0) {
+        refreshProjectOverviews();
+      }
+    } catch (err) {
+      showToast(`Could not close tab: ${err}`);
     }
   }
 
@@ -514,10 +531,14 @@
   }
 
   async function handleRescan() {
-    appState = await api.scanProjects();
-    showToast(`Found ${appState.projects.length} Kingfisher project(s)`);
-    if (showingHome) {
-      await refreshProjectOverviews();
+    try {
+      appState = await api.scanProjects();
+      showToast(`Found ${appState.projects.length} Kingfisher project(s)`);
+      if (showingHome) {
+        await refreshProjectOverviews();
+      }
+    } catch (err) {
+      showToast(`Project scan failed: ${err}`);
     }
   }
 
@@ -527,7 +548,11 @@
       ...appState,
       preferences: { ...appState.preferences, opacity: value },
     };
-    await api.setOpacity(value);
+    try {
+      await api.setOpacity(value);
+    } catch (err) {
+      showToast(`Could not save opacity: ${err}`);
+    }
   }
 
   function handleLivePreviewPrefs(partial: Partial<Preferences>) {
@@ -544,9 +569,13 @@
   }
 
   async function handleSavePreferences(prefs: Preferences) {
-    applyOpacityVar(prefs.opacity);
-    appState = await api.updatePreferences(prefs);
-    showToast('✦ Preferences saved');
+    try {
+      applyOpacityVar(prefs.opacity);
+      appState = await api.updatePreferences(prefs);
+      showToast('✦ Preferences saved');
+    } catch (err) {
+      showToast(`Failed to save preferences: ${err}`);
+    }
   }
 
   async function handleCaptureTask(rawContext: string, defaultStatus: string) {
@@ -623,8 +652,12 @@
   }
 
   async function handleSaveAIConfig(cfg: AIConfig) {
-    const prefs = await api.updateAIConfig(cfg);
-    appState = { ...appState, preferences: prefs };
+    try {
+      const prefs = await api.updateAIConfig(cfg);
+      appState = { ...appState, preferences: prefs };
+    } catch (err) {
+      showToast(`Failed to save AI settings: ${err}`);
+    }
   }
 
   async function handleSaveTask(taskID: string, patch: TaskPatch) {
@@ -640,21 +673,23 @@
     }
   }
 
-  async function handleMoveTask(taskID: string, targetStatus: string, targetIndex: number) {
-    if (!appState.active_tab) return;
+  async function handleMoveTask(
+    taskID: string,
+    targetStatus: string,
+    targetIndex: number,
+    projectPath = appState.active_tab
+  ): Promise<boolean> {
+    if (!projectPath) return false;
     try {
-      const updated = await api.moveTask(
-        appState.active_tab,
-        taskID,
-        targetStatus,
-        targetIndex
-      );
+      const updated = await api.moveTask(projectPath, taskID, targetStatus, targetIndex);
       appState = {
         ...appState,
-        boards: { ...appState.boards, [appState.active_tab]: updated },
+        boards: { ...appState.boards, [projectPath]: updated },
       };
+      return true;
     } catch (err) {
       showToast(`Failed to move task: ${err}`);
+      return false;
     }
   }
 
@@ -671,11 +706,13 @@
     }
   }
 
-  async function handleCompleteTask(taskID: string) {
-    if (!appState.active_tab || !activeBoard) return;
-    const prev = activeBoard.tasks.find((t) => t.id === taskID);
-    const projectPath = appState.active_tab;
-    await handleMoveTask(taskID, 'done', -1);
+  async function handleCompleteTask(taskID: string, targetProjectPath?: string) {
+    const projectPath = targetProjectPath || appState.active_tab;
+    const targetBoard = projectPath ? appState.boards[projectPath] : null;
+    if (!projectPath || !targetBoard) return;
+    const prev = targetBoard.tasks.find((t) => t.id === taskID);
+    const ok = await handleMoveTask(taskID, 'done', -1, projectPath);
+    if (!ok) return;
     if (prev) {
       undoStack = [
         ...undoStack.slice(-19),
@@ -696,7 +733,8 @@
     if (!appState.active_tab || !activeBoard) return;
     const prev = activeBoard.tasks.find((t) => t.id === taskID);
     const projectPath = appState.active_tab;
-    await handleMoveTask(taskID, 'ready', -1);
+    const ok = await handleMoveTask(taskID, 'ready', -1, projectPath);
+    if (!ok) return;
     if (prev) {
       undoStack = [
         ...undoStack.slice(-19),
@@ -733,6 +771,7 @@
   class:high-contrast={appState.preferences.high_contrast}
   class:reduce-motion={appState.preferences.reduce_motion}
   class:fully-transparent={appState.preferences.opacity <= 0.001}
+  class:kf-paused={isWindowHidden}
 >
   <!-- Horta Whiplash & Mucha Celestial Stained-Glass Backdrop Tapestry -->
   <svg
@@ -827,6 +866,7 @@
     hasActiveBoard={Boolean(activeBoard)}
     doneCount={activeDoneCount}
     {chroniclePulse}
+    keybindings={appState.preferences.keybindings}
     onToggleSettings={() => (settingsOpen = !settingsOpen)}
     onToggleChronicle={toggleChronicle}
   />
@@ -845,9 +885,9 @@
   {/each}
 
   <MacWindowControls
-    onHide={() => api.hideWindow()}
-    onMinimize={() => api.minimizeWindow()}
-    onMaximize={() => api.toggleMaximizeWindow()}
+    onHide={() => void api.hideWindow().catch(() => {})}
+    onMinimize={() => void api.minimizeWindow().catch(() => {})}
+    onMaximize={() => void api.toggleMaximizeWindow().catch(() => {})}
   />
 
   <TabBar
@@ -856,6 +896,7 @@
     homeActive={showingHome}
     {birdFlapTick}
     boards={appState.boards}
+    keybindings={appState.preferences.keybindings}
     onToggleHome={toggleHomeMenu}
     onSelectTab={handleSelectTab}
     onCloseTab={handleCloseTab}
@@ -871,15 +912,9 @@
       <HomeView
         overviews={projectOverviews}
         loading={overviewsLoading}
-        hasActiveTab={Boolean(activeBoard)}
         onOpenProject={handleOpenProject}
         onInitFolder={handleInitFolder}
         onRefresh={handleRescan}
-        onQuickCapture={() => {
-          captureColumn = 'ready';
-          captureOpen = true;
-        }}
-        onReturnToBoard={closeHomeMenu}
       />
     {:else if mode === 'chronicle' && activeBoard}
       <ChronicleView
@@ -892,6 +927,7 @@
     {:else if mode === 'tasks' && activeBoard}
       <TaskField
         board={activeBoard}
+        projectPath={appState.active_tab}
         parseError={activeError}
         onSelectTask={(t) => (selectedTaskID = t.id)}
         onTogglePin={handleTogglePin}
@@ -1026,6 +1062,7 @@
     onClose={() => (settingsOpen = false)}
     onLivePreview={handleLivePreviewPrefs}
     onSave={handleSavePreferences}
+    onRecordingChange={(recording) => (settingsRecording = recording)}
   />
 </main>
 

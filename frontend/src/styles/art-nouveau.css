@@ -127,7 +127,6 @@ body,
     transparent 80%
   );
   transform: scale(0.22);
-  will-change: transform, opacity;
 }
 
 .kf-edge-breath {
@@ -142,7 +141,6 @@ body,
     inset 0 0 0 1.5px rgba(246, 211, 136, 0.32),
     inset 0 0 16px rgba(246, 211, 136, 0.18),
     inset 0 0 28px rgba(70, 217, 236, 0.13);
-  will-change: opacity, transform;
 }
 
 .kf-edge-breath::before {
@@ -174,7 +172,12 @@ body,
 
 @media (prefers-reduced-motion: no-preference) {
   .kf-shell.kf-breathing:not(.reduce-motion) .kf-breath-wave {
+    will-change: transform, opacity;
     animation: kfBreathWaveOut var(--kf-wave-duration, 340ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .kf-shell.kf-breathing:not(.reduce-motion) .kf-edge-breath {
+    will-change: opacity, transform;
   }
 
   .kf-shell.kf-breathing:not(.reduce-motion) .kf-tapestry {
@@ -395,11 +398,7 @@ body,
 }
 
 .kf-shell.fully-transparent .kf-header,
-.kf-shell.fully-transparent .kf-column,
-.kf-shell.fully-transparent .kf-column.active-col,
 .kf-shell.fully-transparent .kf-tab:not(.active) .tab-cameo-shell,
-.kf-shell.fully-transparent .kf-card,
-.kf-shell.fully-transparent .kf-card.in-flight,
 .kf-shell.fully-transparent .kf-specimen,
 .kf-shell.fully-transparent .kf-specimen.pinned,
 .kf-shell.fully-transparent .vine-stage,
@@ -419,20 +418,12 @@ body,
   animation: none !important;
 }
 
-/* Ornate Art Nouveau botanical corner cartouches & Sun/Moon roundels */
-.kf-corner {
-  position: absolute;
-  width: 92px;
-  height: 92px;
-  pointer-events: none;
-  z-index: 20;
-  opacity: 0.9;
-  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.62));
+/* Pause ambient infinite animations while the desktop window is hidden */
+.kf-shell.kf-paused *,
+.kf-shell.kf-paused *::before,
+.kf-shell.kf-paused *::after {
+  animation-play-state: paused !important;
 }
-.kf-corner.tl { top: 2px; left: 2px; }
-.kf-corner.tr { top: 2px; right: 2px; transform: scaleX(-1); }
-.kf-corner.bl { bottom: 2px; left: 2px; }
-.kf-corner.br { bottom: 2px; right: 2px; }
 
 /* Delicate gilded side filigree rails */
 .kf-side-rail {
@@ -655,15 +646,6 @@ dialog.kf-corner-modal.kf-corner-bl {
   --kf-modal-shift-y: 36px;
 }
 
-@keyframes kfCornerIrisExpand {
-  0% {
-    --kf-iris-r: 0%;
-  }
-  100% {
-    --kf-iris-r: 168%;
-  }
-}
-
 @keyframes kfCornerUnderFade {
   0% {
     opacity: 1;
@@ -672,45 +654,6 @@ dialog.kf-corner-modal.kf-corner-bl {
   100% {
     opacity: 0;
     transform: scale(0.985);
-  }
-}
-
-@keyframes kfCornerIrisRetract {
-  0% {
-    opacity: 1;
-    --kf-iris-r: 168%;
-  }
-  82% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    --kf-iris-r: 0%;
-  }
-}
-
-@keyframes kfCornerArcExpand {
-  0% {
-    opacity: 0.75;
-    --kf-iris-r: 0%;
-  }
-  65% {
-    opacity: 0.42;
-  }
-  100% {
-    opacity: 0;
-    --kf-iris-r: 168%;
-  }
-}
-
-@keyframes kfCornerArcRetract {
-  0% {
-    opacity: 0.45;
-    --kf-iris-r: 168%;
-  }
-  100% {
-    opacity: 0;
-    --kf-iris-r: 0%;
   }
 }
 

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { edgeHighlight } from "../lib/edgeHighlight";
+  import { formatBinding, resolveKeybindings } from "../lib/keybindings";
+  import { prefersReducedMotion } from "../lib/motion";
   import type { Board } from "../lib/types";
 
   interface Props {
@@ -9,6 +11,7 @@
     homeActive: boolean;
     birdFlapTick?: number;
     boards: Record<string, Board>;
+    keybindings?: Record<string, string>;
     onToggleHome: () => void;
     onSelectTab: (path: string) => void;
     onCloseTab: (path: string) => void;
@@ -22,12 +25,15 @@
     homeActive,
     birdFlapTick = 0,
     boards,
+    keybindings,
     onToggleHome,
     onSelectTab,
     onCloseTab,
     onOpenSwitcher,
     onQuickCapture,
   }: Props = $props();
+
+  let resolvedKeys = $derived(resolveKeybindings(keybindings));
 
   function tabLabel(path: string): {
     name: string;
@@ -62,13 +68,10 @@
     if (!tabsNavEl || isHome || !current) return;
     const activeEl = tabsNavEl.querySelector<HTMLElement>(".kf-tab.active");
     if (!activeEl) return;
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     activeEl.scrollIntoView({
       block: "nearest",
       inline: "nearest",
-      behavior: reduced ? "auto" : "smooth",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
   });
 
@@ -250,7 +253,7 @@
       class:is-hover-flapping={birdHoverFlapping}
       style="--wails-draggable: no-drag"
       aria-pressed={homeActive}
-      title="Home Menu — Project Overview (⌘0 / ⌘⇧H)"
+      title="Home Menu — Project Overview ({formatBinding(resolvedKeys.home)} / ⌘⇧H)"
       onpointerenter={handleBrandPointerEnter}
       onpointerleave={handleBrandPointerLeave}
       onclick={handleBrandClick}
@@ -717,7 +720,7 @@
     <button
       type="button"
       class="tab-add"
-      title="Open or switch project (⌘T / ⌘K)"
+      title="Open or switch project ({formatBinding(resolvedKeys.switcher)} / ⌘T)"
       aria-label="Open project switcher"
       onclick={onOpenSwitcher}
     >
@@ -840,7 +843,7 @@
       type="button"
       class="corner-medallion-btn capture-medallion-btn"
       style="--wails-draggable: no-drag"
-      title="Project-Agnostic Capture (⌘N)"
+      title="Project-Agnostic Capture ({formatBinding(resolvedKeys.capture)})"
       onclick={onQuickCapture}
     >
       <svg

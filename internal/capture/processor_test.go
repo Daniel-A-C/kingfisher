@@ -158,3 +158,78 @@ func TestBatchRoutingGuardPreventsHallucinatedProjectSwitch(t *testing.T) {
 		t.Fatalf("expected explicit mention to route to 'kingfisher', got %+v", res2.Items)
 	}
 }
+
+func TestValidateEndpointAndUTF8ContainsWord(t *testing.T) {
+	if _, err := ValidateEndpoint("http://127.0.0.1:11434/"); err != nil {
+		t.Fatalf("expected valid http endpoint, got %v", err)
+	}
+	if _, err := ValidateEndpoint("file:///etc/passwd"); err == nil {
+		t.Fatalf("expected file:// endpoint to be rejected")
+	}
+	if _, err := ValidateEndpoint("not-a-url"); err == nil {
+		t.Fatalf("expected bare string endpoint to be rejected")
+	}
+
+	// UTF-8 word boundary check (multi-byte letters adjacent to match)
+	if containsWord("cafékingfisher", "kingfisher") {
+		t.Fatalf("expected adjacent UTF-8 letter 'é' to fail word boundary check")
+	}
+	if !containsWord("café — kingfisher!", "kingfisher") {
+		t.Fatalf("expected standalone word after UTF-8 punctuation to match")
+	}
+}
+
+func TestOpenAIStatusInvalidJSONAndOllamaLazyFallback(t *testing.T) {
+	badSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("not-json"))
+	}))
+	defer badSrv.Close()
+
+	st := CheckStatus(context.Background(), Config{
+		Enabled:  true,
+		Provider: "openai",
+		Endpoint: badSrv.URL,
+		Model:    "local",
+	})
+	if st.Available {
+		t.Fatalf("expected Available=false for invalid JSON from /v1/models, got %+v", st)
+	}
+
+	// Ollama 404 on configured model should lazily probe /api/tags and retry with available model
+	tagsHits := 0
+	fallbackSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/tags":
+			tagsHits++
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"models": []map[string]string{{"name": "llama3.2:1b"}},
+			})
+		case "/api/chat":
+			var req struct {
+				Model string `json:"model"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			if req.Model != "llama3.2:1b" {
+				http.Error(w, "model not found", http.StatusNotFound)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"message": map[string]string{
+					"content": `{"title":"Fallback model succeeded","status":"ready","priority":"medium","tags":["ai"],"description":"Worked via fallback."}`,
+				},
+			})
+		}
+	}))
+	defer fallbackSrv.Close()
+
+	res := Process(context.Background(), Config{
+		Enabled:        true,
+		Provider:       "ollama",
+		Endpoint:       fallbackSrv.URL,
+		Model:          "missing-model",
+		TimeoutSeconds: 5,
+	}, "test lazy fallback", nil, "ready")
+	if !res.UsedAI || res.Model != "llama3.2:1b" || tagsHits != 1 {
+		t.Fatalf("expected lazy fallback to llama3.2:1b with 1 tags probe, got res=%+v tagsHits=%d", res, tagsHits)
+	}
+}

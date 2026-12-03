@@ -22,6 +22,7 @@
   let rawInput = $state('');
   let agentNotes = $state('');
   let confirmDelete = $state(false);
+  let lastLoadedTaskID: string | null = null;
 
   const priorities: Priority[] = ['low', 'medium', 'high', 'critical'];
 
@@ -33,23 +34,30 @@
   $effect(() => {
     if (!dialogEl) return;
     if (task) {
-      title = task.title;
-      status = task.status;
-      priority = task.priority;
-      tagsRaw = (task.tags ?? []).join(', ');
-      description = task.description ?? '';
-      rawInput = task.raw_input ?? '';
-      agentNotes = task.agent_notes ?? '';
-      confirmDelete = false;
+      if (task.id !== lastLoadedTaskID || !dialogEl.open) {
+        lastLoadedTaskID = task.id;
+        title = task.title;
+        status = task.status;
+        priority = task.priority;
+        tagsRaw = (task.tags ?? []).join(', ');
+        description = task.description ?? '';
+        rawInput = task.raw_input ?? '';
+        agentNotes = task.agent_notes ?? '';
+        confirmDelete = false;
+      }
       if (!dialogEl.open) {
         dialogEl.showModal();
       }
-    } else if (dialogEl.open) {
-      dialogEl.close();
+    } else {
+      lastLoadedTaskID = null;
+      if (dialogEl.open) {
+        dialogEl.close();
+      }
     }
   });
 
   function handleClose() {
+    lastLoadedTaskID = null;
     if (dialogEl) dialogEl.returnValue = '';
     if (task) onClose();
   }
@@ -91,7 +99,7 @@
   bind:this={dialogEl}
   class="kf-dialog kf-drawer"
   aria-labelledby="drawer-title"
-  {...({ closedby: 'any' } as Record<string, string>)}
+  closedby="any"
   onclose={handleClose}
 >
   {#if task}

@@ -11,13 +11,9 @@ export const CORNER_EXPAND_MS = 580;
 export const CORNER_RETRACT_MS = 475;
 export const MODAL_RETRACT_MS = 400;
 
-export function prefersReducedMotion(prefReduceMotion: boolean): boolean {
-  if (prefReduceMotion) return true;
-  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    return true;
-  }
-  return false;
-}
+import { prefersReducedMotion } from './motion';
+
+export { prefersReducedMotion };
 
 function easeOutQuart(t: number): number {
   return 1 - Math.pow(1 - t, 3.2);

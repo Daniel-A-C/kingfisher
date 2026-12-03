@@ -75,6 +75,8 @@ func DefaultPreferences() Preferences {
 	}
 }
 
+const maxRegistryFileBytes = 10 << 20 // 10 MiB
+
 // Load reads the registry from path, or creates a default in-memory registry if it does not exist.
 func Load(path string) (*Registry, error) {
 	r := &Registry{
@@ -82,6 +84,17 @@ func Load(path string) (*Registry, error) {
 		Projects:    []ProjectEntry{},
 		OpenTabs:    []string{},
 		Preferences: DefaultPreferences(),
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return r, nil
+		}
+		return nil, fmt.Errorf("stat registry: %w", err)
+	}
+	if info.Size() > maxRegistryFileBytes {
+		return nil, fmt.Errorf("registry file exceeds maximum size (%d bytes)", maxRegistryFileBytes)
 	}
 
 	data, err := os.ReadFile(path)
@@ -108,7 +121,7 @@ func Load(path string) (*Registry, error) {
 		r.Preferences.AI = capture.DefaultConfig()
 	}
 	if r.Preferences.ShowHeaderOpacity == nil {
-		r.Preferences.ShowHeaderOpacity = boolPtr(true)
+		r.Preferences.ShowHeaderOpacity = boolPtr(false)
 	}
 	if r.Preferences.Opacity < 0 || r.Preferences.Opacity > 1.0 {
 		r.Preferences.Opacity = 0.35
@@ -119,6 +132,16 @@ func Load(path string) (*Registry, error) {
 	return r, nil
 }
 
+// NewInMemory returns an initialized fallback registry that does not depend on disk state.
+func NewInMemory(path string) *Registry {
+	return &Registry{
+		filePath:    path,
+		Projects:    []ProjectEntry{},
+		OpenTabs:    []string{},
+		Preferences: DefaultPreferences(),
+	}
+}
+
 // Save atomically persists the registry JSON to disk.
 func (r *Registry) Save() error {
 	r.mu.Lock()
@@ -127,16 +150,38 @@ func (r *Registry) Save() error {
 }
 
 func (r *Registry) saveLocked() error {
-	if err := os.MkdirAll(filepath.Dir(r.filePath), 0o755); err != nil {
+	dir := filepath.Dir(r.filePath)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create config dir: %w", err)
 	}
 	data, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal registry: %w", err)
 	}
-	tmp := r.filePath + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+
+	f, err := os.CreateTemp(dir, ".registry-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create temp registry: %w", err)
+	}
+	tmp := f.Name()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return fmt.Errorf("chmod temp registry: %w", err)
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
 		return fmt.Errorf("write temp registry: %w", err)
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return fmt.Errorf("sync temp registry: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("close temp registry: %w", err)
 	}
 	if err := os.Rename(tmp, r.filePath); err != nil {
 		_ = os.Remove(tmp)
@@ -424,14 +469,95 @@ func (r *Registry) ScanProjects() []ProjectEntry {
 
 	var added []ProjectEntry
 	for _, dir := range discovered {
-		b, _, err := board.Load(dir)
+		absDir, absErr := filepath.Abs(dir)
+		if absErr != nil {
+			absDir = filepath.Clean(dir)
+		}
+		if keptSet[absDir] {
+			continue
+		}
+		b, _, err := board.Load(absDir)
 		if err != nil {
 			continue
 		}
-		entry := r.RegisterProject(dir, b.Project.Name, b.Project.Prefix)
+		entry := r.RegisterProject(absDir, b.Project.Name, b.Project.Prefix)
 		added = append(added, entry)
 	}
 	return added
+}
+
+func clonePreferences(p Preferences) Preferences {
+	cp := p
+	if p.ShowHeaderOpacity != nil {
+		v := *p.ShowHeaderOpacity
+		cp.ShowHeaderOpacity = &v
+	}
+	if p.ScanDirs != nil {
+		cp.ScanDirs = append([]string(nil), p.ScanDirs...)
+	}
+	if p.Keybindings != nil {
+		cp.Keybindings = make(map[string]string, len(p.Keybindings))
+		for k, v := range p.Keybindings {
+			cp.Keybindings[k] = v
+		}
+	}
+	return cp
+}
+
+// Snapshot returns thread-safe copies of projects, open tabs, active tab, and preferences.
+func (r *Registry) Snapshot() ([]ProjectEntry, []string, string, Preferences) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]ProjectEntry(nil), r.Projects...),
+		append([]string(nil), r.OpenTabs...),
+		r.ActiveTab,
+		clonePreferences(r.Preferences)
+}
+
+// PreferencesCopy returns a thread-safe copy of the current preferences.
+func (r *Registry) PreferencesCopy() Preferences {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return clonePreferences(r.Preferences)
+}
+
+// SetOpenTabs replaces OpenTabs and ActiveTab under lock.
+func (r *Registry) SetOpenTabs(tabs []string, activeTab string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.OpenTabs = append([]string(nil), tabs...)
+	r.ActiveTab = activeTab
+}
+
+// SetPreferences replaces Preferences under lock and returns a copy.
+func (r *Registry) SetPreferences(prefs Preferences) Preferences {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Preferences = clonePreferences(prefs)
+	return clonePreferences(r.Preferences)
+}
+
+// SetAI updates AI config under lock and returns a copy of Preferences.
+func (r *Registry) SetAI(cfg capture.Config) Preferences {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Preferences.AI = cfg
+	return clonePreferences(r.Preferences)
+}
+
+// SetOpacity updates opacity under lock and returns a copy of Preferences.
+func (r *Registry) SetOpacity(opacity float64) Preferences {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Preferences.Opacity = opacity
+	return clonePreferences(r.Preferences)
+}
+
+// SetScanDirs updates scan directories under lock.
+func (r *Registry) SetScanDirs(dirs []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Preferences.ScanDirs = append([]string(nil), dirs...)
 }
 
 // ExpandHome replaces a leading ~/ with the user's home directory.

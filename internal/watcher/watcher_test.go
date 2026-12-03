@@ -36,7 +36,9 @@ func TestWatcherExternalEditSelfWriteAndRecovery(t *testing.T) {
 	}
 
 	// 1. Self-write should be suppressed
-	b.AddTask("Self write task", "ready", "medium", "", nil)
+	if _, err := b.AddTask("Self write task", "ready", "medium", "", nil); err != nil {
+		t.Fatal(err)
+	}
 	h, err := board.SaveAtomic(dir, b)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +52,9 @@ func TestWatcherExternalEditSelfWriteAndRecovery(t *testing.T) {
 	}
 
 	// 2. External write (agent edit) should fire OnUpdate
-	b.AddTask("Agent added task", "active", "high", "", nil)
+	if _, err := b.AddTask("Agent added task", "active", "high", "", nil); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := board.SaveAtomic(dir, b); err != nil {
 		t.Fatal(err)
 	}
@@ -75,5 +79,13 @@ func TestWatcherExternalEditSelfWriteAndRecovery(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatalf("timed out waiting for malformed YAML error")
+	}
+
+	// 4. Double Close must be idempotent and never panic
+	if err := mgr.Close(); err != nil {
+		t.Fatalf("first Close error: %v", err)
+	}
+	if err := mgr.Close(); err != nil {
+		t.Fatalf("second Close error: %v", err)
 	}
 }

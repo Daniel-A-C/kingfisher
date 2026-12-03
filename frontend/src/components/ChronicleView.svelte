@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
+  import { prefersReducedMotion } from '../lib/motion';
   import {
     buildTaskCommitLinks,
     cleanRemoteURL,
@@ -275,6 +276,25 @@
     const hay = `${c.short_hash} ${c.subject} ${c.author} ${(c.tags ?? []).join(' ')}`.toLowerCase();
     return hay.includes(normalizedQuery);
   }
+
+  // Memoized match sets avoid recomputing lowercased concatenations twice per node on every render
+  let matchingTaskIds = $derived.by<Set<string>>(() => {
+    const set = new Set<string>();
+    if (!isFiltering) return set;
+    for (const t of doneTasks) {
+      if (taskMatchesFilter(t)) set.add(t.id);
+    }
+    return set;
+  });
+
+  let matchingCommitHashes = $derived.by<Set<string>>(() => {
+    const set = new Set<string>();
+    if (!isFiltering) return set;
+    for (const c of gitCommits) {
+      if (commitMatchesFilter(c)) set.add(c.hash);
+    }
+    return set;
+  });
 
   let dayClusters = $derived.by<ChronicleDayCluster[]>(() => {
     const map = new Map<string, { tasks: Task[]; commits: GitCommit[]; tags: Set<string> }>();
@@ -569,7 +589,7 @@
     }
     if (targetX !== null) {
       const dest = Math.max(0, targetX - scrollEl.clientWidth / 2);
-      scrollEl.scrollTo({ left: dest, behavior: 'smooth' });
+      scrollEl.scrollTo({ left: dest, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }
   }
 
@@ -620,6 +640,9 @@
       if (detail && detail.hash) {
         commitDetailCache = { ...commitDetailCache, [commit.hash]: detail };
       }
+    } catch {
+      // Collapse panel cleanly if git detail fetch fails instead of leaving an unhandled rejection
+      if (expandedCommitHash === commit.hash) expandedCommitHash = null;
     } finally {
       if (loadingCommitHash === commit.hash) loadingCommitHash = null;
     }
@@ -627,6 +650,7 @@
 
   function handleWindowKeydown(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (document.querySelector('dialog[open]')) return;
     const activeEl = document.activeElement;
     if (
       activeEl instanceof HTMLInputElement ||
@@ -1093,7 +1117,7 @@
               <!-- Task tendrils (draw-in animation) -->
               {#if showTasks}
                 {#each branch.blossoms as b (b.task.id)}
-                  {@const dimmed = isFiltering && !taskMatchesFilter(b.task)}
+                  {@const dimmed = isFiltering && !matchingTaskIds.has(b.task.id)}
                   <path
                     class="tendril-stroke tendril-draw"
                     class:is-dimmed={dimmed}
@@ -1110,7 +1134,7 @@
               <!-- Commit tendrils -->
               {#if showCommits}
                 {#each branch.leaves as lf (lf.commit.hash)}
-                  {@const dimmed = isFiltering && !commitMatchesFilter(lf.commit)}
+                  {@const dimmed = isFiltering && !matchingCommitHashes.has(lf.commit.hash)}
                   <path
                     class="tendril-stroke git-tendril"
                     class:is-dimmed={dimmed}
@@ -1161,7 +1185,16 @@
                     meta: `${branch.cluster.tasks.length} task${branch.cluster.tasks.length === 1 ? '' : 's'} · ${branch.cluster.commits.length} commit${branch.cluster.commits.length === 1 ? '' : 's'}${branch.cluster.tags.length > 0 ? ` · ${branch.cluster.tags.join(', ')}` : ''}`,
                     hint: 'Click to inspect day folio',
                   })}
+                onfocus={(e) =>
+                  showTooltip(e, {
+                    accent: 'day',
+                    badge: `❧ ${branch.cluster.label}`,
+                    title: branch.cluster.fullLabel,
+                    meta: `${branch.cluster.tasks.length} task${branch.cluster.tasks.length === 1 ? '' : 's'} · ${branch.cluster.commits.length} commit${branch.cluster.commits.length === 1 ? '' : 's'}${branch.cluster.tags.length > 0 ? ` · ${branch.cluster.tags.join(', ')}` : ''}`,
+                    hint: 'Press Enter to inspect day folio',
+                  })}
                 onmouseleave={clearTooltip}
+                onblur={clearTooltip}
                 onclick={() => selectStop({ kind: 'day', dateKey: branch.cluster.dateKey })}
                 onkeydown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -1210,7 +1243,7 @@
               <!-- Sculpted Art Nouveau Botanical Emerald Commit Leaves -->
               {#if showCommits}
                 {#each branch.leaves as lf (lf.commit.hash)}
-                  {@const dimmed = isFiltering && !commitMatchesFilter(lf.commit)}
+                  {@const dimmed = isFiltering && !matchingCommitHashes.has(lf.commit.hash)}
                   {@const linkedHighlight = highlightedCommitHashes.has(lf.commit.hash)}
                   {@const linkedTasks = links.commitToTasks.get(lf.commit.hash) ?? []}
                   <g
@@ -1244,6 +1277,7 @@
                       });
                     }}
                     onmouseleave={clearTooltip}
+                    onblur={clearTooltip}
                     onclick={() => inspectCommit(lf.commit, branch.cluster.dateKey, false)}
                     onkeydown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -1306,7 +1340,7 @@
               <!-- Sculpted Stained-Glass Rosette Task Blossoms -->
               {#if showTasks}
                 {#each branch.blossoms as b (b.task.id)}
-                  {@const dimmed = isFiltering && !taskMatchesFilter(b.task)}
+                  {@const dimmed = isFiltering && !matchingTaskIds.has(b.task.id)}
                   {@const linkedHighlight = highlightedTaskIds.has(b.task.id)}
                   {@const linkedCommits = links.taskToCommits.get(b.task.id) ?? []}
                   <g
@@ -1600,7 +1634,8 @@
                   {#each chronicle.stats.languages as lang (lang.name)}
                     <span
                       class="lang-seg"
-                      style="width: {Math.max(lang.percent, 2)}%; background: {lang.color}"
+                      style:width="{Math.max(lang.percent, 2)}%"
+                      style:background={lang.color}
                       title="{lang.name}: {lang.percent}% ({lang.lines.toLocaleString()} lines)"
                     ></span>
                   {/each}
@@ -1608,7 +1643,7 @@
                 <div class="lang-legend">
                   {#each chronicle.stats.languages.slice(0, 4) as lang (lang.name)}
                     <span class="lang-item">
-                      <span class="lang-dot" style="background: {lang.color}"></span>
+                      <span class="lang-dot" style:background={lang.color}></span>
                       {lang.name} {lang.percent}%
                     </span>
                   {/each}
@@ -2224,6 +2259,10 @@
 
   .is-dimmed {
     opacity: 0.16 !important;
+  }
+
+  .day-node:focus-visible {
+    filter: brightness(1.3) drop-shadow(0 0 9px rgba(70, 217, 236, 0.85));
   }
 
   .blossom-node:hover,

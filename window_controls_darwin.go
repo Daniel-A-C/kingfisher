@@ -3,7 +3,7 @@
 package main
 
 /*
-#cgo CFLAGS: -x objective-c
+#cgo CFLAGS: -x objective-c -fobjc-arc
 #cgo LDFLAGS: -framework Cocoa -framework QuartzCore
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
@@ -166,22 +166,24 @@ static void kfHideNativeWindowButtons(void) {
     });
 }
 static void kfSetApplicationIcon(const void *bytes, int length) {
-    // When running from a bundled .app, let macOS load the bundle icon directly
-    // instead of overriding NSApp.applicationIconImage at runtime — runtime bitmap
-    // overrides opt out of macOS Liquid Glass Clear/Tinted monochrome rendering.
-    if ([[[NSBundle mainBundle] bundlePath] hasSuffix:@".app"]) {
-        return;
-    }
-    if (bytes == NULL || length <= 0) {
-        return;
-    }
-    NSData *data = [NSData dataWithBytes:bytes length:(NSUInteger)length];
-    dispatch_async(dispatch_get_main_queue(), ^{
-        NSImage *img = [[NSImage alloc] initWithData:data];
-        if (img != nil) {
-            [NSApp setApplicationIconImage:img];
+    @autoreleasepool {
+        // When running from a bundled .app, let macOS load the bundle icon directly
+        // instead of overriding NSApp.applicationIconImage at runtime — runtime bitmap
+        // overrides opt out of macOS Liquid Glass Clear/Tinted monochrome rendering.
+        if ([[[NSBundle mainBundle] bundlePath] hasSuffix:@".app"]) {
+            return;
         }
-    });
+        if (bytes == NULL || length <= 0) {
+            return;
+        }
+        NSData *data = [NSData dataWithBytes:bytes length:(NSUInteger)length];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSImage *img = [[NSImage alloc] initWithData:data];
+            if (img != nil) {
+                [NSApp setApplicationIconImage:img];
+            }
+        });
+    }
 }
 */
 import "C"

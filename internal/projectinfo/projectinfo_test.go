@@ -105,10 +105,18 @@ func TestCollectAllAndBoardSummary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.AddTask("Low ready task", "ready", "low", "", nil)
-	b.AddTask("High ready task", "ready", "high", "", nil)
-	b.AddTask("Active work", "active", "medium", "", nil)
-	b.AddTask("Finished work", "done", "critical", "", nil)
+	if _, err := b.AddTask("Low ready task", "ready", "low", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.AddTask("High ready task", "ready", "high", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.AddTask("Active work", "active", "medium", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.AddTask("Finished work", "done", "critical", "", nil); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := board.SaveAtomic(dir, b); err != nil {
 		t.Fatal(err)
 	}
@@ -229,5 +237,38 @@ func TestCollectChronicleDataAndCommitDetail(t *testing.T) {
 	emptyChron := CollectChronicleData(context.Background(), nonGit, 50)
 	if emptyChron.Stats.IsGitRepo || emptyChron.RootCommit != nil || len(emptyChron.Commits) != 0 {
 		t.Fatalf("expected empty chronicle for non-git dir, got %+v", emptyChron)
+	}
+}
+
+func TestSecuritySanitizationAndSymlinkSkip(t *testing.T) {
+	// Strict commit hash validation rejects non-hex rev syntax
+	if detail := CollectCommitDetail(context.Background(), t.TempDir(), "HEAD~1"); detail.Hash != "" {
+		t.Fatalf("expected non-hex rev syntax to be rejected, got %+v", detail)
+	}
+	if detail := CollectCommitDetail(context.Background(), t.TempDir(), "--all"); detail.Hash != "" {
+		t.Fatalf("expected flag-like hash to be rejected, got %+v", detail)
+	}
+
+	// Remote URL credential stripping
+	if got := sanitizeRemoteURL("https://user:secret@github.com/org/repo.git"); got != "https://github.com/org/repo.git" {
+		t.Fatalf("expected credentials stripped, got %q", got)
+	}
+	if got := sanitizeRemoteURL("ssh://token@git.example.com/org/repo.git"); got != "ssh://git.example.com/org/repo.git" {
+		t.Fatalf("expected ssh credentials stripped, got %q", got)
+	}
+
+	// computeFileMakeup skips symlinks pointing outside repo
+	outsideDir := t.TempDir()
+	secretFile := filepath.Join(outsideDir, "secret.go")
+	if err := os.WriteFile(secretFile, []byte("package secret\nfunc s() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	repoDir := t.TempDir()
+	if err := os.Symlink(secretFile, filepath.Join(repoDir, "link.go")); err != nil {
+		t.Fatal(err)
+	}
+	tracked, _, totalLines, langs := computeFileMakeup(repoDir, [][]byte{[]byte("link.go")})
+	if tracked != 0 || totalLines != 0 || len(langs) != 0 {
+		t.Fatalf("expected symlink to be skipped, got tracked=%d lines=%d langs=%+v", tracked, totalLines, langs)
 	}
 }

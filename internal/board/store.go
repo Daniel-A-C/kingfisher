@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	BoardFilename = ".kingfisher.yaml"
-	fileHeader    = "# Kingfisher Project Board — Local Only (gitignored)\n"
+	BoardFilename     = ".kingfisher.yaml"
+	fileHeader        = "# Kingfisher Project Board — Local Only (gitignored)\n"
+	maxBoardFileBytes = 10 << 20 // 10 MiB
 )
 
 // BoardPath returns the full path to .kingfisher.yaml inside projectDir.
@@ -35,24 +36,71 @@ func HashBytes(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// Parse unmarshals and validates raw .kingfisher.yaml bytes.
+func Parse(data []byte) (*Board, error) {
+	if len(data) > maxBoardFileBytes {
+		return nil, fmt.Errorf("board data exceeds maximum size (%d bytes)", maxBoardFileBytes)
+	}
+	var b Board
+	if err := yaml.Unmarshal(data, &b); err != nil {
+		return nil, fmt.Errorf("parse board yaml: %w", err)
+	}
+	if err := b.Validate(); err != nil {
+		return nil, fmt.Errorf("validate board: %w", err)
+	}
+	return &b, nil
+}
+
 // Load reads, parses, and validates .kingfisher.yaml from projectDir.
 // Returns the parsed Board and the SHA-256 hash of the raw file bytes.
 func Load(projectDir string) (*Board, string, error) {
 	path := BoardPath(projectDir)
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, "", fmt.Errorf("stat %s: %w", path, err)
+	}
+	if info.Size() > maxBoardFileBytes {
+		return nil, "", fmt.Errorf("%s exceeds maximum board size (%d bytes)", path, maxBoardFileBytes)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, "", fmt.Errorf("read %s: %w", path, err)
 	}
 
-	var b Board
-	if err := yaml.Unmarshal(data, &b); err != nil {
-		return nil, "", fmt.Errorf("parse %s: %w", path, err)
-	}
-	if err := b.Validate(); err != nil {
-		return nil, "", fmt.Errorf("validate %s: %w", path, err)
+	b, err := Parse(data)
+	if err != nil {
+		return nil, "", fmt.Errorf("%s: %w", path, err)
 	}
 
-	return &b, HashBytes(data), nil
+	return b, HashBytes(data), nil
+}
+
+// Clone returns a deep copy of b safe to share across goroutines or serialize concurrently.
+func (b *Board) Clone() *Board {
+	if b == nil {
+		return nil
+	}
+	cp := *b
+	if b.Columns != nil {
+		cp.Columns = make([]Column, len(b.Columns))
+		copy(cp.Columns, b.Columns)
+	}
+	if b.Tasks != nil {
+		cp.Tasks = make([]Task, len(b.Tasks))
+		for i, t := range b.Tasks {
+			if t.Tags != nil {
+				tags := make([]string, len(t.Tags))
+				copy(tags, t.Tags)
+				t.Tags = tags
+			}
+			cp.Tasks[i] = t
+		}
+	}
+	if b.Notes != nil {
+		cp.Notes = make([]Note, len(b.Notes))
+		copy(cp.Notes, b.Notes)
+	}
+	return &cp
 }
 
 // Marshal serializes a Board into clean YAML with the Kingfisher header.
@@ -87,11 +135,17 @@ func SaveAtomic(projectDir string, b *Board) (string, error) {
 	}
 
 	target := BoardPath(projectDir)
-	tmp := target + ".tmp"
+	dir := filepath.Dir(target)
 
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	f, err := os.CreateTemp(dir, ".kingfisher-*.tmp")
 	if err != nil {
-		return "", fmt.Errorf("open temp board file: %w", err)
+		return "", fmt.Errorf("create temp board file: %w", err)
+	}
+	tmp := f.Name()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return "", fmt.Errorf("chmod temp board file: %w", err)
 	}
 	if _, err := f.Write(data); err != nil {
 		_ = f.Close()
@@ -120,14 +174,29 @@ func nowISO() string {
 	return time.Now().UTC().Format(time.RFC3339)
 }
 
+func applyStatusTransition(t *Task, status, now string) {
+	t.Status = status
+	if status == "done" {
+		t.Pinned = false
+		if t.CompletedAt == "" {
+			t.CompletedAt = now
+		}
+	} else {
+		t.CompletedAt = ""
+	}
+}
+
 // AddTask appends a new task with an auto-incremented ID and returns it.
-func (b *Board) AddTask(title, status, priority, description string, tags []string) Task {
+func (b *Board) AddTask(title, status, priority, description string, tags []string) (Task, error) {
 	title = strings.TrimSpace(title)
+	if title == "" {
+		return Task{}, fmt.Errorf("task title cannot be empty")
+	}
+	if len(b.Columns) == 0 {
+		return Task{}, fmt.Errorf("board has no columns defined")
+	}
 	if !b.HasColumn(status) {
 		status = b.Columns[0].ID
-	}
-	if tags == nil {
-		tags = []string{}
 	}
 	cleanTags := make([]string, 0, len(tags))
 	for _, tg := range tags {
@@ -141,7 +210,6 @@ func (b *Board) AddTask(title, status, priority, description string, tags []stri
 	t := Task{
 		ID:          fmt.Sprintf("%s-%d", b.Project.Prefix, b.Project.NextID),
 		Title:       title,
-		Status:      status,
 		Priority:    NormalizePriority(priority),
 		Tags:        cleanTags,
 		Created:     now,
@@ -149,20 +217,24 @@ func (b *Board) AddTask(title, status, priority, description string, tags []stri
 		Description: strings.TrimSpace(description),
 		AgentNotes:  "",
 	}
+	applyStatusTransition(&t, status, now)
 	b.Project.NextID++
 	b.Tasks = append(b.Tasks, t)
-	return t
+	return t, nil
 }
 
 // AddTaskWithRaw appends a new task including the verbatim original human capture input.
-func (b *Board) AddTaskWithRaw(title, status, priority, description, rawInput string, tags []string) Task {
-	t := b.AddTask(title, status, priority, description, tags)
+func (b *Board) AddTaskWithRaw(title, status, priority, description, rawInput string, tags []string) (Task, error) {
+	t, err := b.AddTask(title, status, priority, description, tags)
+	if err != nil {
+		return Task{}, err
+	}
 	trimmedRaw := strings.TrimSpace(rawInput)
 	if trimmedRaw != "" {
 		b.Tasks[len(b.Tasks)-1].RawInput = trimmedRaw
 		t.RawInput = trimmedRaw
 	}
-	return t
+	return t, nil
 }
 
 // UpdateTask applies partial updates to the task matching id.
@@ -181,15 +253,7 @@ func (b *Board) UpdateTask(id string, patch TaskPatch) (Task, error) {
 				if !b.HasColumn(*patch.Status) {
 					return Task{}, fmt.Errorf("unknown column status %q", *patch.Status)
 				}
-				t.Status = *patch.Status
-				if t.Status == "done" {
-					t.Pinned = false
-					if t.CompletedAt == "" {
-						t.CompletedAt = nowISO()
-					}
-				} else {
-					t.CompletedAt = ""
-				}
+				applyStatusTransition(t, *patch.Status, nowISO())
 			}
 			if patch.Priority != nil {
 				t.Priority = NormalizePriority(*patch.Priority)
@@ -246,17 +310,9 @@ func (b *Board) MoveTask(id, targetStatus string, targetIndex int, appendNote st
 	}
 
 	task := b.Tasks[foundIdx]
-	task.Status = targetStatus
 	now := nowISO()
 	task.Updated = now
-	if targetStatus == "done" {
-		task.Pinned = false
-		if task.CompletedAt == "" {
-			task.CompletedAt = now
-		}
-	} else {
-		task.CompletedAt = ""
-	}
+	applyStatusTransition(&task, targetStatus, now)
 
 	if note := strings.TrimSpace(appendNote); note != "" {
 		if strings.TrimSpace(task.AgentNotes) == "" {
@@ -266,35 +322,27 @@ func (b *Board) MoveTask(id, targetStatus string, targetIndex int, appendNote st
 		}
 	}
 
-	// Remove task from its old position
-	remaining := make([]Task, 0, len(b.Tasks))
-	remaining = append(remaining, b.Tasks[:foundIdx]...)
-	remaining = append(remaining, b.Tasks[foundIdx+1:]...)
+	// Remove task from its old position in-place
+	copy(b.Tasks[foundIdx:], b.Tasks[foundIdx+1:])
+	n := len(b.Tasks) - 1
 
-	// Insert at targetIndex within the tasks that share targetStatus
-	if targetIndex < 0 {
-		remaining = append(remaining, task)
-		b.Tasks = remaining
-		return task, nil
-	}
-
-	colPos := 0
-	insertAt := len(remaining)
-	for i, t := range remaining {
-		if t.Status == targetStatus {
-			if colPos == targetIndex {
-				insertAt = i
-				break
+	// Determine insertion index within the remaining n tasks
+	insertAt := n
+	if targetIndex >= 0 {
+		colPos := 0
+		for i := 0; i < n; i++ {
+			if b.Tasks[i].Status == targetStatus {
+				if colPos == targetIndex {
+					insertAt = i
+					break
+				}
+				colPos++
 			}
-			colPos++
 		}
 	}
 
-	result := make([]Task, 0, len(remaining)+1)
-	result = append(result, remaining[:insertAt]...)
-	result = append(result, task)
-	result = append(result, remaining[insertAt:]...)
-	b.Tasks = result
+	copy(b.Tasks[insertAt+1:], b.Tasks[insertAt:n])
+	b.Tasks[insertAt] = task
 
 	return task, nil
 }
@@ -373,7 +421,11 @@ func (b *Board) NextReadyTask() (*Task, bool) {
 }
 
 // AddNote appends a new general/long-term note to the project board.
-func (b *Board) AddNote(text string) Note {
+func (b *Board) AddNote(text string) (Note, error) {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" {
+		return Note{}, fmt.Errorf("note text cannot be empty")
+	}
 	now := nowISO()
 	maxNum := 0
 	for _, n := range b.Notes {
@@ -383,12 +435,12 @@ func (b *Board) AddNote(text string) Note {
 	}
 	note := Note{
 		ID:      fmt.Sprintf("note-%d", maxNum+1),
-		Text:    strings.TrimSpace(text),
+		Text:    trimmed,
 		Created: now,
 		Updated: now,
 	}
 	b.Notes = append(b.Notes, note)
-	return note
+	return note, nil
 }
 
 // UpdateNote updates the text of an existing project note.

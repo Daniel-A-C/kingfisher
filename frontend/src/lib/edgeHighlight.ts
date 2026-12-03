@@ -59,16 +59,7 @@ const CERULEAN_PALETTE: Palette = {
   bloomMid: 'rgba(70, 217, 236, 0.09)',
 };
 
-function isReducedMotion(node: HTMLElement): boolean {
-  if (node.closest('.reduce-motion')) return true;
-  if (
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  ) {
-    return true;
-  }
-  return false;
-}
+import { isElementReducedMotion } from './motion';
 
 function parseRadius(val: string): number {
   const n = parseFloat(val);
@@ -302,7 +293,7 @@ export function edgeHighlight(node: HTMLElement) {
   function handlePointerEnter(e: PointerEvent) {
     // Only trigger for mouse/pen hover, never touch taps
     if (e.pointerType === 'touch') return;
-    if (isReducedMotion(node)) return;
+    if (isElementReducedMotion(node)) return;
 
     const w = node.clientWidth;
     const h = node.clientHeight;
@@ -450,15 +441,19 @@ export function edgeHighlight(node: HTMLElement) {
       const auraOpacity = (waveAlpha * 0.52).toFixed(3);
       const coreOpacity = (waveAlpha * 0.92).toFixed(3);
 
-      for (const wave of [cw, ccw]) {
-        wave.aura.setAttribute('stroke-dasharray', auraDash);
-        wave.aura.setAttribute('stroke-dashoffset', auraOffset);
-        wave.aura.setAttribute('opacity', auraOpacity);
+      cw.aura.setAttribute('stroke-dasharray', auraDash);
+      cw.aura.setAttribute('stroke-dashoffset', auraOffset);
+      cw.aura.setAttribute('opacity', auraOpacity);
+      cw.core.setAttribute('stroke-dasharray', coreDash);
+      cw.core.setAttribute('stroke-dashoffset', coreOffset);
+      cw.core.setAttribute('opacity', coreOpacity);
 
-        wave.core.setAttribute('stroke-dasharray', coreDash);
-        wave.core.setAttribute('stroke-dashoffset', coreOffset);
-        wave.core.setAttribute('opacity', coreOpacity);
-      }
+      ccw.aura.setAttribute('stroke-dasharray', auraDash);
+      ccw.aura.setAttribute('stroke-dashoffset', auraOffset);
+      ccw.aura.setAttribute('opacity', auraOpacity);
+      ccw.core.setAttribute('stroke-dasharray', coreDash);
+      ccw.core.setAttribute('stroke-dashoffset', coreOffset);
+      ccw.core.setAttribute('opacity', coreOpacity);
 
       if (rawT < 1) {
         activeRaf = requestAnimationFrame(tick);

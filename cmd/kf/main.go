@@ -102,7 +102,9 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 
 	if reg, err := loadRegistry(); err == nil {
 		reg.RegisterProject(dir, b.Project.Name, b.Project.Prefix)
-		_ = reg.Save()
+		if saveErr := reg.Save(); saveErr != nil {
+			fmt.Fprintf(stderr, "warning: could not update registry: %v\n", saveErr)
+		}
 	}
 
 	fmt.Fprintf(stdout, "Initialized %s (%s) in %s\n", b.Project.Name, b.Project.Prefix, board.BoardPath(dir))
@@ -291,7 +293,11 @@ func cmdAdd(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	task := b.AddTask(title, *status, *priority, *desc, tags)
+	task, err := b.AddTask(title, *status, *priority, *desc, tags)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
 	if _, err := board.SaveAtomic(dir, b); err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 1
@@ -322,6 +328,7 @@ func cmdCapture(args []string, stdout, stderr io.Writer) int {
 			pc := capture.ProjectContext{Slug: p.Slug, Name: p.Name, Prefix: p.Prefix, Path: p.Path}
 			if b, _, err := board.Load(p.Path); err == nil {
 				pc.Columns = b.Columns
+				pc.Tags = capture.CollectBoardTags(b, 0)
 			}
 			projects = append(projects, pc)
 			if p.Path == dir {
@@ -335,7 +342,12 @@ func cmdCapture(args []string, stdout, stderr io.Writer) int {
 		if b, _, err := board.Load(dir); err == nil {
 			slug := registry.Slugify(b.Project.Name)
 			projects = append(projects, capture.ProjectContext{
-				Slug: slug, Name: b.Project.Name, Prefix: b.Project.Prefix, Path: dir, Columns: b.Columns,
+				Slug:    slug,
+				Name:    b.Project.Name,
+				Prefix:  b.Project.Prefix,
+				Path:    dir,
+				Columns: b.Columns,
+				Tags:    capture.CollectBoardTags(b, 0),
 			})
 			defaultSlug = slug
 		}
@@ -357,23 +369,54 @@ func cmdCapture(args []string, stdout, stderr io.Writer) int {
 		mode = batch.Model
 	}
 
+	// Group items by target project path so each board is loaded and atomically saved once.
+	type projectBatch struct {
+		target capture.ProjectContext
+		items  []capture.Result
+	}
+	var order []string
+	grouped := make(map[string]*projectBatch)
 	for _, item := range batch.Items {
 		target, ok := bySlug[item.ProjectSlug]
 		if !ok {
 			target = projects[0]
 		}
-		b, _, err := board.Load(target.Path)
+		grp, exists := grouped[target.Path]
+		if !exists {
+			grp = &projectBatch{target: target}
+			grouped[target.Path] = grp
+			order = append(order, target.Path)
+		}
+		grp.items = append(grp.items, item)
+	}
+
+	for _, targetPath := range order {
+		grp := grouped[targetPath]
+		b, _, err := board.Load(targetPath)
 		if err != nil {
-			fmt.Fprintf(stderr, "error loading %s: %v\n", target.Name, err)
+			fmt.Fprintf(stderr, "error loading %s: %v\n", grp.target.Name, err)
 			return 1
 		}
-		task := b.AddTaskWithRaw(item.Title, item.Status, item.Priority, item.Description, item.RawInput, item.Tags)
-		if _, err := board.SaveAtomic(target.Path, b); err != nil {
-			fmt.Fprintf(stderr, "error saving %s: %v\n", target.Name, err)
+		var added []board.Task
+		for _, item := range grp.items {
+			task, err := b.AddTaskWithRaw(item.Title, item.Status, item.Priority, item.Description, item.RawInput, item.Tags)
+			if err != nil {
+				fmt.Fprintf(stderr, "warning: skipping invalid item %q: %v\n", item.Title, err)
+				continue
+			}
+			added = append(added, task)
+		}
+		if len(added) == 0 {
+			continue
+		}
+		if _, err := board.SaveAtomic(targetPath, b); err != nil {
+			fmt.Fprintf(stderr, "error saving %s: %v\n", grp.target.Name, err)
 			return 1
 		}
-		fmt.Fprintf(stdout, "Captured %s (%s) [%s | %s] %s (%s)\n",
-			task.ID, target.Name, task.Status, task.Priority, task.Title, mode)
+		for _, task := range added {
+			fmt.Fprintf(stdout, "Captured %s (%s) [%s | %s] %s (%s)\n",
+				task.ID, grp.target.Name, task.Status, task.Priority, task.Title, mode)
+		}
 	}
 	return 0
 }

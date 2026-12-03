@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { formatBinding, resolveKeybindings } from '../lib/keybindings';
+
   interface Props {
     settingsOpen: boolean;
     chronicleOpen: boolean;
     hasActiveBoard: boolean;
     doneCount: number;
     chroniclePulse: boolean;
+    keybindings?: Record<string, string>;
     onToggleSettings: () => void;
     onToggleChronicle: () => void;
   }
@@ -15,21 +18,19 @@
     hasActiveBoard,
     doneCount,
     chroniclePulse,
+    keybindings,
     onToggleSettings,
     onToggleChronicle,
   }: Props = $props();
 
-  let settingsSpinTick = $state(0);
-  let chronicleFlipTick = $state(0);
+  let resolvedKeys = $derived(resolveKeybindings(keybindings));
 
   function handleSettingsClick() {
-    settingsSpinTick += 1;
     onToggleSettings();
   }
 
   function handleChronicleClick() {
     if (!hasActiveBoard) return;
-    chronicleFlipTick += 1;
     onToggleChronicle();
   }
 </script>
@@ -128,7 +129,7 @@
     class:is-active={settingsOpen}
     style="--wails-draggable: no-drag"
     aria-pressed={settingsOpen}
-    title="Settings & Accessibility (⌘,)"
+    title="Settings & Accessibility ({formatBinding(resolvedKeys.settings)})"
     onclick={handleSettingsClick}
   >
     <span class="corner-ribbon settings-ribbon">
@@ -138,7 +139,6 @@
       class="corner-medallion-svg"
       viewBox="0 0 128 128"
       aria-hidden="true"
-      data-tick={settingsSpinTick}
     >
       <defs>
         <radialGradient id="kfSetBg" cx="44%" cy="38%" r="70%">
@@ -368,9 +368,9 @@
     aria-pressed={chronicleOpen}
     title={hasActiveBoard
       ? chronicleOpen
-        ? 'Return to Open Tasks (⌘L)'
-        : `Open Conservatory Chronicle — ${doneCount} landed (⌘L)`
-      : 'Open a project to view Chronicle (⌘L)'}
+        ? `Return to Open Tasks (${formatBinding(resolvedKeys.chronicle)})`
+        : `Open Conservatory Chronicle — ${doneCount} landed (${formatBinding(resolvedKeys.chronicle)})`
+      : `Open a project to view Chronicle (${formatBinding(resolvedKeys.chronicle)})`}
     onclick={handleChronicleClick}
   >
     <span class="corner-ribbon chronicle-ribbon">
@@ -384,7 +384,6 @@
       class="corner-medallion-svg"
       viewBox="0 0 128 128"
       aria-hidden="true"
-      data-tick={chronicleFlipTick}
     >
       <defs>
         <radialGradient id="kfChrBg" cx="50%" cy="40%" r="70%">

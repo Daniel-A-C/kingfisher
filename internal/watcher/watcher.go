@@ -1,6 +1,7 @@
 package watcher
 
 import (
+	"log"
 	"os"
 	"path/filepath"
 	"sync"
@@ -18,14 +19,16 @@ type Callbacks struct {
 
 // Manager watches multiple project directories for changes to .kingfisher.yaml.
 type Manager struct {
-	mu       sync.Mutex
-	fsw      *fsnotify.Watcher
-	watched  map[string]bool
-	lastHash map[string]string
-	timers   map[string]*time.Timer
-	cb       Callbacks
-	debounce time.Duration
-	done     chan struct{}
+	mu        sync.Mutex
+	fsw       *fsnotify.Watcher
+	watched   map[string]bool
+	lastHash  map[string]string
+	timers    map[string]*time.Timer
+	cb        Callbacks
+	debounce  time.Duration
+	done      chan struct{}
+	closed    bool
+	closeOnce sync.Once
 }
 
 // New creates a new file watcher Manager.
@@ -57,6 +60,9 @@ func (m *Manager) Watch(projectDir, initialHash string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if m.closed {
+		return nil
+	}
 	if initialHash != "" {
 		m.lastHash[abs] = initialHash
 	}
@@ -104,16 +110,21 @@ func (m *Manager) RecordSelfWrite(projectDir, hash string) {
 	m.mu.Unlock()
 }
 
-// Close shuts down the underlying fsnotify watcher.
+// Close shuts down the underlying fsnotify watcher. Safe to call multiple times.
 func (m *Manager) Close() error {
-	close(m.done)
-	m.mu.Lock()
-	for _, t := range m.timers {
-		t.Stop()
-	}
-	m.timers = make(map[string]*time.Timer)
-	m.mu.Unlock()
-	return m.fsw.Close()
+	var closeErr error
+	m.closeOnce.Do(func() {
+		m.mu.Lock()
+		m.closed = true
+		for _, t := range m.timers {
+			t.Stop()
+		}
+		m.timers = make(map[string]*time.Timer)
+		m.mu.Unlock()
+		close(m.done)
+		closeErr = m.fsw.Close()
+	})
+	return closeErr
 }
 
 func (m *Manager) loop() {
@@ -133,10 +144,11 @@ func (m *Manager) loop() {
 			}
 			dir := filepath.Dir(ev.Name)
 			m.scheduleReload(dir)
-		case _, ok := <-m.fsw.Errors:
+		case err, ok := <-m.fsw.Errors:
 			if !ok {
 				return
 			}
+			log.Printf("watcher: fsnotify error: %v", err)
 		}
 	}
 }
@@ -145,7 +157,7 @@ func (m *Manager) scheduleReload(projectDir string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if !m.watched[projectDir] {
+	if m.closed || !m.watched[projectDir] {
 		return
 	}
 	if t, ok := m.timers[projectDir]; ok {
@@ -157,6 +169,13 @@ func (m *Manager) scheduleReload(projectDir string) {
 }
 
 func (m *Manager) handleReload(projectDir string) {
+	m.mu.Lock()
+	if m.closed || !m.watched[projectDir] {
+		m.mu.Unlock()
+		return
+	}
+	m.mu.Unlock()
+
 	raw, err := os.ReadFile(board.BoardPath(projectDir))
 	if err != nil {
 		// File might be mid-rename or temporarily absent; skip quietly unless persistent
@@ -165,7 +184,7 @@ func (m *Manager) handleReload(projectDir string) {
 
 	hash := board.HashBytes(raw)
 	m.mu.Lock()
-	if !m.watched[projectDir] {
+	if m.closed || !m.watched[projectDir] {
 		m.mu.Unlock()
 		return
 	}
@@ -175,16 +194,23 @@ func (m *Manager) handleReload(projectDir string) {
 	}
 	m.mu.Unlock()
 
-	b, parsedHash, err := board.Load(projectDir)
+	b, err := board.Parse(raw)
 	if err != nil {
-		if m.cb.OnError != nil {
+		m.mu.Lock()
+		closed := m.closed
+		m.mu.Unlock()
+		if !closed && m.cb.OnError != nil {
 			m.cb.OnError(projectDir, err.Error())
 		}
 		return
 	}
 
 	m.mu.Lock()
-	m.lastHash[projectDir] = parsedHash
+	if m.closed || !m.watched[projectDir] {
+		m.mu.Unlock()
+		return
+	}
+	m.lastHash[projectDir] = hash
 	m.mu.Unlock()
 
 	if m.cb.OnUpdate != nil {

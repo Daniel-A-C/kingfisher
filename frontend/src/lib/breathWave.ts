@@ -6,6 +6,8 @@
  * pass so the animation radiates organically from the center out to Kingfisher's outer edge.
  */
 
+import { prefersReducedMotion } from './motion';
+
 export type BreathSource = 'launch' | 'activate' | 'raycast' | 'spotlight' | 'ipc' | string;
 
 const SURFACE_SELECTOR = [
@@ -15,10 +17,7 @@ const SURFACE_SELECTOR = [
   '.home-banner',
   '.still-waters-empty',
   '.aviary-arch',
-  '.chronicle-header',
-  '.day-panel',
   '.day-folio',
-  '.completed-card',
   '.kf-tab',
 ].join(', ');
 
@@ -27,12 +26,9 @@ const NODE_ONLY_SELECTOR = [
   '.vine-separator',
   '.vine-stage',
   '.chronicle-toolbar',
-  '.header-action',
-  '.new-tab-btn',
 ].join(', ');
 
 const ORNAMENT_SELECTOR = [
-  '.kf-corner',
   '.kf-corner-cartouche',
   '.kf-side-rail',
 ].join(', ');
@@ -95,16 +91,7 @@ export function createBreathWaveController(): BreathWaveController {
   }
 
   function trigger(shell: HTMLElement | null, source: BreathSource, reduceMotion: boolean) {
-    if (!shell || reduceMotion) {
-      cancelPending();
-      clearActiveNodes();
-      return;
-    }
-
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (!shell || prefersReducedMotion(reduceMotion)) {
       cancelPending();
       clearActiveNodes();
       return;

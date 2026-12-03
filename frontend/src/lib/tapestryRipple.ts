@@ -11,6 +11,8 @@
  * and respects both OS `prefers-reduced-motion: reduce` and Kingfisher's `.reduce-motion` class.
  */
 
+import { isElementReducedMotion } from './motion';
+
 const VIEW_W = 1400;
 const VIEW_H = 900;
 const MAX_RIPPLES = 4;
@@ -29,15 +31,8 @@ interface RippleSlot {
 }
 
 function isMotionDisabled(shell: HTMLElement): boolean {
-  if (shell.classList.contains('reduce-motion')) return true;
   if (shell.classList.contains('fully-transparent')) return true;
-  if (
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  ) {
-    return true;
-  }
-  return false;
+  return isElementReducedMotion(shell);
 }
 
 function easeOutQuad(t: number): number {
@@ -83,8 +78,17 @@ export function tapestryRipple(svg: SVGSVGElement) {
   let nextSlot = 0;
   let lastFrameTime = 0;
 
+  let cachedRect = svg.getBoundingClientRect();
+  function updateRect() {
+    cachedRect = svg.getBoundingClientRect();
+  }
+  const resizeObserver =
+    typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateRect) : null;
+  resizeObserver?.observe(svg);
+  window.addEventListener('resize', updateRect, { passive: true });
+
   function clientToSvg(clientX: number, clientY: number): { x: number; y: number } {
-    const rect = svg.getBoundingClientRect();
+    const rect = cachedRect;
     if (rect.width <= 0 || rect.height <= 0) {
       return { x: VIEW_W * 0.5, y: VIEW_H * 0.5 };
     }
@@ -237,6 +241,8 @@ export function tapestryRipple(svg: SVGSVGElement) {
     destroy() {
       shell.removeEventListener('pointermove', handlePointerMove);
       shell.removeEventListener('pointerleave', handlePointerLeave);
+      window.removeEventListener('resize', updateRect);
+      resizeObserver?.disconnect();
       resetAll();
     },
   };

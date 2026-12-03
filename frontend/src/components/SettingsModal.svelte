@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { api } from '../lib/api';
   import type { AIStatus, Preferences } from '../lib/types';
   import { attachLightDismissFallback } from '../lib/dialog';
   import { MODAL_RETRACT_MS, prefersReducedMotion } from '../lib/cornerReveal';
+  import { DEFAULT_AI_CONFIG, validateAIEndpoint } from '../lib/motion';
   import {
     DEFAULT_KEYBINDINGS,
     SHORTCUT_CATALOG,
@@ -19,9 +20,10 @@
     onClose: () => void;
     onLivePreview: (partial: Partial<Preferences>) => void;
     onSave: (prefs: Preferences) => Promise<void>;
+    onRecordingChange?: (recording: boolean) => void;
   }
 
-  let { open, preferences, onClose, onLivePreview, onSave }: Props = $props();
+  let { open, preferences, onClose, onLivePreview, onSave, onRecordingChange }: Props = $props();
 
   let dialogEl: HTMLDialogElement | undefined = $state();
   let aiStatus = $state<AIStatus | null>(null);
@@ -35,10 +37,11 @@
   let reduceMotion = $state(false);
   let scanDirsRaw = $state('~/Documents/programs');
 
-  let aiEnabled = $state(true);
-  let aiProvider = $state('ollama');
-  let aiEndpoint = $state('http://127.0.0.1:11434');
-  let aiModel = $state('qwen2.5:1.5b');
+  let aiEnabled = $state(DEFAULT_AI_CONFIG.enabled);
+  let aiProvider = $state(DEFAULT_AI_CONFIG.provider);
+  let aiEndpoint = $state(DEFAULT_AI_CONFIG.endpoint);
+  let aiModel = $state(DEFAULT_AI_CONFIG.model);
+  let endpointError = $state('');
   let keybindings = $state<Record<ShortcutAction, string>>({ ...DEFAULT_KEYBINDINGS });
   let recordingAction = $state<ShortcutAction | null>(null);
   let saving = $state(false);
@@ -47,6 +50,10 @@
   let initialHighContrast = false;
   let initialReduceMotion = false;
   let didSave = false;
+
+  $effect(() => {
+    onRecordingChange?.(recordingAction !== null);
+  });
 
   // Perimeter stained-glass botanical leaves framing the atelier panel (760x820 viewBox)
   interface FrameLeaf {
@@ -118,33 +125,36 @@
   $effect(() => {
     if (!dialogEl) return;
     if (open && !dialogEl.open) {
-      if (closeTimer !== undefined) {
-        window.clearTimeout(closeTimer);
-        closeTimer = undefined;
-      }
-      closing = false;
-      opacity = preferences.opacity;
-      blur = preferences.blur ?? 0.25;
-      highContrast = preferences.high_contrast;
-      reduceMotion = preferences.reduce_motion;
-      initialOpacity = opacity;
-      initialBlur = blur;
-      initialHighContrast = highContrast;
-      initialReduceMotion = reduceMotion;
-      didSave = false;
-      scanDirsRaw = (preferences.scan_dirs ?? []).join('\n');
-      aiEnabled = preferences.ai?.enabled ?? true;
-      aiProvider = preferences.ai?.provider || 'ollama';
-      aiEndpoint = preferences.ai?.endpoint || 'http://127.0.0.1:11434';
-      aiModel = preferences.ai?.model || 'qwen2.5:1.5b';
-      keybindings = resolveKeybindings(preferences.keybindings);
-      recordingAction = null;
-      openCount += 1;
-      dialogEl.showModal();
-      api
-        .getAIStatus()
-        .then((st) => (aiStatus = st))
-        .catch(() => (aiStatus = null));
+      untrack(() => {
+        if (closeTimer !== undefined) {
+          window.clearTimeout(closeTimer);
+          closeTimer = undefined;
+        }
+        closing = false;
+        endpointError = '';
+        opacity = preferences.opacity;
+        blur = preferences.blur ?? 0.25;
+        highContrast = preferences.high_contrast;
+        reduceMotion = preferences.reduce_motion;
+        initialOpacity = opacity;
+        initialBlur = blur;
+        initialHighContrast = highContrast;
+        initialReduceMotion = reduceMotion;
+        didSave = false;
+        scanDirsRaw = (preferences.scan_dirs ?? []).join('\n');
+        aiEnabled = preferences.ai?.enabled ?? DEFAULT_AI_CONFIG.enabled;
+        aiProvider = preferences.ai?.provider || DEFAULT_AI_CONFIG.provider;
+        aiEndpoint = preferences.ai?.endpoint || DEFAULT_AI_CONFIG.endpoint;
+        aiModel = preferences.ai?.model || DEFAULT_AI_CONFIG.model;
+        keybindings = resolveKeybindings(preferences.keybindings);
+        recordingAction = null;
+        openCount += 1;
+        dialogEl?.showModal();
+        api
+          .getAIStatus()
+          .then((st) => (aiStatus = st))
+          .catch(() => (aiStatus = null));
+      });
     } else if (!open && dialogEl.open && !closing) {
       requestAnimatedClose();
     }
@@ -210,6 +220,12 @@
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
+    const validEndpoint = validateAIEndpoint(aiEndpoint);
+    if (aiEnabled && !validEndpoint) {
+      endpointError = 'Enter a valid http:// or https:// URL';
+      return;
+    }
+    endpointError = '';
     saving = true;
     try {
       const scan_dirs = scanDirsRaw
@@ -221,13 +237,13 @@
         blur,
         high_contrast: highContrast,
         reduce_motion: reduceMotion,
-        show_header_opacity: false,
+        show_header_opacity: preferences.show_header_opacity ?? false,
         scan_dirs,
         keybindings: { ...keybindings },
         ai: {
           enabled: aiEnabled,
           provider: aiProvider,
-          endpoint: aiEndpoint.trim(),
+          endpoint: validEndpoint ?? DEFAULT_AI_CONFIG.endpoint,
           model: aiModel.trim(),
         },
       });
@@ -244,11 +260,12 @@
   class="settings-stage-dialog kf-corner-modal kf-corner-bl"
   class:is-closing={closing}
   aria-labelledby="settings-title"
-  {...({ closedby: 'any' } as Record<string, string>)}
+  closedby="any"
   oncancel={handleCancel}
   onclose={handleClose}
 >
-  <div class="settings-atelier" class:motion-off={reduceMotion}>
+  {#if open || closing}
+    <div class="settings-atelier" class:motion-off={reduceMotion}>
     <!-- Multi-Layer Mucha / Horta Stained-Glass & Astrolabe Frame Surround -->
     {#key openCount}
       <svg
@@ -731,7 +748,7 @@
                 type="checkbox"
                 class="kf-switch"
                 checked={highContrast}
-                {...({ switch: '' } as Record<string, string>)}
+                switch
                 onchange={(e) => previewHighContrast((e.currentTarget as HTMLInputElement).checked)}
               />
               <span class="toggle-copy">
@@ -745,7 +762,7 @@
                 type="checkbox"
                 class="kf-switch"
                 checked={reduceMotion}
-                {...({ switch: '' } as Record<string, string>)}
+                switch
                 onchange={(e) => previewReduceMotion((e.currentTarget as HTMLInputElement).checked)}
               />
               <span class="toggle-copy">
@@ -788,7 +805,7 @@
               type="checkbox"
               class="kf-switch"
               bind:checked={aiEnabled}
-              {...({ switch: '' } as Record<string, string>)}
+              switch
             />
             <span class="toggle-copy">
               <strong>Enable Local LLM Triage on Capture</strong>
@@ -818,6 +835,9 @@
               type="url"
               placeholder="http://127.0.0.1:11434"
             />
+            {#if endpointError}
+              <small class="field-hint" role="alert">{endpointError}</small>
+            {/if}
           </label>
         </section>
 
@@ -957,6 +977,7 @@
       </footer>
     </form>
   </div>
+  {/if}
 </dialog>
 
 <style>

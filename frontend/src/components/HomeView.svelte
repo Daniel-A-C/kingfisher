@@ -5,23 +5,17 @@
   interface Props {
     overviews: ProjectOverview[];
     loading: boolean;
-    hasActiveTab: boolean;
     onOpenProject: (path: string) => void;
     onInitFolder: () => void;
     onRefresh: () => void;
-    onQuickCapture: () => void;
-    onReturnToBoard: () => void;
   }
 
   let {
     overviews,
     loading,
-    hasActiveTab,
     onOpenProject,
     onInitFolder,
     onRefresh,
-    onQuickCapture,
-    onReturnToBoard,
   }: Props = $props();
 
   type SortMode = 'recent' | 'name' | 'tasks' | 'lines' | 'size' | 'commits';
@@ -156,7 +150,7 @@
   ];
 
   function compactPath(fullPath: string): string {
-    return fullPath.replace(/^\/Users\/[^/]+/, '~');
+    return fullPath.replace(/^\/(?:Users|home)\/[^/]+/, '~');
   }
 </script>
 
@@ -487,7 +481,8 @@
                     {#each proj.git.languages as lang (lang.name)}
                       <span
                         class="makeup-segment"
-                        style="width: {Math.max(lang.percent, 2)}%; background: {lang.color};"
+                        style:width="{Math.max(lang.percent, 2)}%"
+                        style:background={lang.color}
                         title="{lang.name}: {lang.percent}% ({(lang.lines ?? 0).toLocaleString()} lines, {formatBytes(lang.bytes)}, {lang.files} files)"
                       ></span>
                     {/each}
@@ -495,7 +490,7 @@
                   <ul role="list" class="lang-legend" aria-label="Language makeup">
                     {#each proj.git.languages as lang (lang.name)}
                       <li class="lang-item">
-                        <span class="lang-dot" style="background: {lang.color};" aria-hidden="true"></span>
+                        <span class="lang-dot" style:background={lang.color} aria-hidden="true"></span>
                         <span class="lang-name">{lang.name}</span>
                         <span class="lang-pct">{lang.percent}%</span>
                       </li>

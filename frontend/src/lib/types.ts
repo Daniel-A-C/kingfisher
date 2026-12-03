@@ -37,7 +37,7 @@ export interface Board {
   project: ProjectMeta;
   columns: Column[];
   tasks: Task[];
-  notes?: Note[];
+  notes: Note[];
 }
 
 export interface TaskPatch {
@@ -76,13 +76,6 @@ export interface AIStatus {
   endpoint: string;
   models: string[];
   message: string;
-}
-
-export interface CaptureResponse {
-  board: Board;
-  task: Task;
-  used_ai: boolean;
-  model?: string;
 }
 
 export interface CapturedTicket {

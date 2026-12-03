@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { api } from '../lib/api';
   import type { AIConfig, AIStatus, Priority } from '../lib/types';
   import { attachLightDismissFallback } from '../lib/dialog';
   import { MODAL_RETRACT_MS, prefersReducedMotion } from '../lib/cornerReveal';
+  import { DEFAULT_AI_CONFIG, validateAIEndpoint } from '../lib/motion';
 
   interface Props {
     open: boolean;
@@ -50,10 +51,11 @@
   let selectedKind = $state<CaptureKind>('task');
   let selectedPriority = $state<Priority | ''>('');
 
-  let editProvider = $state('ollama');
-  let editEndpoint = $state('http://127.0.0.1:11434');
-  let editModel = $state('qwen2.5:1.5b');
-  let editEnabled = $state(true);
+  let editProvider = $state(DEFAULT_AI_CONFIG.provider);
+  let editEndpoint = $state(DEFAULT_AI_CONFIG.endpoint);
+  let editModel = $state(DEFAULT_AI_CONFIG.model);
+  let editEnabled = $state(DEFAULT_AI_CONFIG.enabled);
+  let endpointError = $state('');
 
   // Consistent orbital ellipse around pond mirror center (420, 274) in 840x600 viewBox
   const VIEW_W = 840;
@@ -219,28 +221,31 @@
   $effect(() => {
     if (!dialogEl) return;
     if (open && !dialogEl.open) {
-      if (closeTimer !== undefined) {
-        window.clearTimeout(closeTimer);
-        closeTimer = undefined;
-      }
-      closing = false;
-      rawContext = '';
-      processing = false;
-      showSettings = false;
-      selectedKind = 'task';
-      selectedPriority = '';
-      pulseEpoch = 0;
-      editProvider = aiConfig.provider || 'ollama';
-      editEndpoint = aiConfig.endpoint || 'http://127.0.0.1:11434';
-      editModel = aiConfig.model || 'qwen2.5:1.5b';
-      editEnabled = aiConfig.enabled ?? true;
-      openCount += 1;
-      dialogEl.showModal();
-      queueMicrotask(() => textareaEl?.focus());
-      api
-        .getAIStatus()
-        .then((st) => (aiStatus = st))
-        .catch(() => (aiStatus = null));
+      untrack(() => {
+        if (closeTimer !== undefined) {
+          window.clearTimeout(closeTimer);
+          closeTimer = undefined;
+        }
+        closing = false;
+        rawContext = '';
+        processing = false;
+        showSettings = false;
+        endpointError = '';
+        selectedKind = 'task';
+        selectedPriority = '';
+        pulseEpoch = 0;
+        editProvider = aiConfig.provider || DEFAULT_AI_CONFIG.provider;
+        editEndpoint = aiConfig.endpoint || DEFAULT_AI_CONFIG.endpoint;
+        editModel = aiConfig.model || DEFAULT_AI_CONFIG.model;
+        editEnabled = aiConfig.enabled ?? DEFAULT_AI_CONFIG.enabled;
+        openCount += 1;
+        dialogEl?.showModal();
+        queueMicrotask(() => textareaEl?.focus());
+        api
+          .getAIStatus()
+          .then((st) => (aiStatus = st))
+          .catch(() => (aiStatus = null));
+      });
     } else if (!open && dialogEl.open && !closing) {
       requestAnimatedClose();
     }
@@ -248,6 +253,11 @@
 
   function handleCancel(e: Event) {
     e.preventDefault();
+    if (showSettings) {
+      showSettings = false;
+      queueMicrotask(() => textareaEl?.focus());
+      return;
+    }
     requestAnimatedClose();
   }
 
@@ -287,15 +297,25 @@
   }
 
   async function saveSettings() {
-    await onSaveAIConfig({
-      enabled: editEnabled,
-      provider: editProvider,
-      endpoint: editEndpoint.trim(),
-      model: editModel.trim(),
-    });
-    aiStatus = await api.getAIStatus().catch(() => null);
-    showSettings = false;
-    queueMicrotask(() => textareaEl?.focus());
+    const validEndpoint = validateAIEndpoint(editEndpoint);
+    if (!validEndpoint) {
+      endpointError = 'Enter a valid http:// or https:// URL';
+      return;
+    }
+    endpointError = '';
+    try {
+      await onSaveAIConfig({
+        enabled: editEnabled,
+        provider: editProvider,
+        endpoint: validEndpoint,
+        model: editModel.trim(),
+      });
+      aiStatus = await api.getAIStatus().catch(() => null);
+      showSettings = false;
+      queueMicrotask(() => textareaEl?.focus());
+    } catch (err) {
+      endpointError = `Could not save: ${err}`;
+    }
   }
 </script>
 
@@ -304,13 +324,14 @@
   class="capture-stage-dialog kf-corner-modal kf-corner-tr"
   class:is-closing={closing}
   aria-labelledby="capture-title"
-  {...({ closedby: 'any' } as Record<string, string>)}
+  closedby="any"
   oncancel={handleCancel}
   onclose={handleClose}
 >
   <h1 id="capture-title" class="visually-hidden">Capture Context</h1>
 
-  {#key openCount}
+  {#if open || closing}
+    {#key openCount}
     <form
       class="capture-cosmos"
       class:is-processing={processing}
@@ -785,7 +806,9 @@
                 Save
               </button>
             </div>
-            {#if aiStatus?.message}
+            {#if endpointError}
+              <p class="ai-hint" role="alert">{endpointError}</p>
+            {:else if aiStatus?.message}
               <p class="ai-hint">{aiStatus.message}</p>
             {/if}
           </div>
@@ -871,7 +894,8 @@
         <span class="whisper-tip">{distillTooltip}</span>
       </div>
     </form>
-  {/key}
+    {/key}
+  {/if}
 </dialog>
 
 <style>

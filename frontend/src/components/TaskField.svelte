@@ -1,14 +1,17 @@
 <script lang="ts">
+  import { onDestroy, tick } from 'svelte';
   import { edgeHighlight } from '../lib/edgeHighlight';
+  import { normalizePriority } from '../lib/motion';
   import type { Board, Note, Task } from '../lib/types';
   import StillWatersArt from './StillWatersArt.svelte';
 
   interface Props {
     board: Board;
+    projectPath: string;
     parseError?: string;
     onSelectTask: (task: Task) => void;
     onTogglePin: (taskID: string) => void;
-    onCompleteTask: (taskID: string) => void;
+    onCompleteTask: (taskID: string, projectPath: string) => void;
     onOpenChronicle: () => void;
     onQuickCapture: () => void;
     onUpdateNote: (noteID: string, text: string) => Promise<void>;
@@ -18,6 +21,7 @@
 
   let {
     board,
+    projectPath,
     parseError,
     onSelectTask,
     onTogglePin,
@@ -32,7 +36,16 @@
   let landingIDs = $state<Record<string, boolean>>({});
   let editingNoteID = $state<string | null>(null);
   let editingNoteText = $state('');
+  let noteEditEl: HTMLTextAreaElement | undefined = $state();
   let savingNote = $state(false);
+  const landingTimers = new Set<number>();
+
+  onDestroy(() => {
+    for (const id of landingTimers) {
+      window.clearTimeout(id);
+    }
+    landingTimers.clear();
+  });
 
   let openTasks = $derived(board.tasks.filter((t) => t.status !== 'done'));
   let doneCount = $derived(board.tasks.filter((t) => t.status === 'done').length);
@@ -57,13 +70,16 @@
     e.stopPropagation();
     if (landingIDs[taskID]) return;
     landingIDs = { ...landingIDs, [taskID]: true };
+    const capturedPath = projectPath;
 
-    window.setTimeout(() => {
-      onCompleteTask(taskID);
+    const timerId = window.setTimeout(() => {
+      landingTimers.delete(timerId);
+      onCompleteTask(taskID, capturedPath);
       const next = { ...landingIDs };
       delete next[taskID];
       landingIDs = next;
     }, 220);
+    landingTimers.add(timerId);
   }
 
   function handlePinClick(e: MouseEvent, taskID: string) {
@@ -71,9 +87,11 @@
     onTogglePin(taskID);
   }
 
-  function startEditNote(note: Note) {
+  async function startEditNote(note: Note) {
     editingNoteID = note.id;
     editingNoteText = note.text;
+    await tick();
+    noteEditEl?.focus();
   }
 
   async function submitEditNote() {
@@ -140,6 +158,91 @@
         </div>
       </div>
     {:else}
+      {#snippet taskSpecimen(task: Task, isPinnedZone: boolean)}
+        {@const safePrio = normalizePriority(task.priority)}
+        <article
+          class="kf-specimen prio-{safePrio}"
+          class:pinned={isPinnedZone}
+          class:is-flight={isPinnedZone && task.status === 'active'}
+          class:is-landing={Boolean(landingIDs[task.id])}
+          use:edgeHighlight
+        >
+          {#each ['tl', 'tr', 'bl', 'br'] as corner}
+            <svg class="spec-filigree {corner}" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M2 20 C2 7, 7 2, 20 2"
+                fill="none"
+                stroke={isPinnedZone ? 'rgba(246, 211, 136, 0.72)' : 'rgba(246, 211, 136, 0.52)'}
+                stroke-width={isPinnedZone ? '1.2' : '1.1'}
+              />
+              <circle
+                cx="6"
+                cy="6"
+                r={isPinnedZone ? '1.4' : '1.2'}
+                fill={isPinnedZone ? '#46d9ec' : '#f6d388'}
+              />
+            </svg>
+          {/each}
+
+          <div class="spec-top">
+            <span class="spec-id">
+              {#if isPinnedZone && task.status === 'active'}
+                <span class="flight-dot" aria-hidden="true"></span>
+                ❧ {task.id}
+              {:else}
+                ✦ {task.id}
+              {/if}
+            </span>
+
+            <div class="spec-actions">
+              <button
+                type="button"
+                class="pin-jewel"
+                class:active={isPinnedZone}
+                aria-pressed={isPinnedZone}
+                title={isPinnedZone
+                  ? task.pinned
+                    ? 'Unpin from Selected Next'
+                    : 'Pinned (In Flight)'
+                  : 'Highlight & pin to top for agents'}
+                onclick={(e) => handlePinClick(e, task.id)}
+              >
+                {isPinnedZone ? '★ Next' : '☆ Pin'}
+              </button>
+              <button
+                type="button"
+                class="land-jewel"
+                title="Mark done & send to Chronicle"
+                aria-label="Complete {task.id}"
+                onclick={(e) => handleLandClick(e, task.id)}
+              >
+                ✓
+              </button>
+            </div>
+          </div>
+
+          <button type="button" class="spec-open-btn" onclick={() => onSelectTask(task)}>
+            <div class="spec-rule" aria-hidden="true"><span class="rule-gem">◆</span></div>
+            <h3 class="spec-title">{task.title}</h3>
+            {#if task.description}
+              <p class="spec-desc">{task.description}</p>
+            {/if}
+            <div class="spec-meta">
+              <span class="prio-chip">
+                <span>{priorityGlyph[safePrio] ?? '✦'}</span>
+                <span>{safePrio}</span>
+              </span>
+              {#each task.tags ?? [] as tag}
+                <span class="tag-chip">{tag}</span>
+              {/each}
+              {#if task.agent_notes}
+                <span class="agent-quill" title="Agent notes attached">🪶</span>
+              {/if}
+            </div>
+          </button>
+        </article>
+      {/snippet}
+
       <!-- Queued Tasks Shelf (only shown when at least 1 task is pinned or active) -->
       {#if pinnedTasks.length > 0}
         <div class="pinned-zone">
@@ -150,71 +253,7 @@
 
           <div class="cards-field">
             {#each pinnedTasks as task (task.id)}
-              <article
-                class="kf-specimen pinned prio-{task.priority}"
-                class:is-flight={task.status === 'active'}
-                class:is-landing={Boolean(landingIDs[task.id])}
-                use:edgeHighlight
-              >
-                {#each ['tl', 'tr', 'bl', 'br'] as corner}
-                  <svg class="spec-filigree {corner}" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M2 20 C2 7, 7 2, 20 2" fill="none" stroke="rgba(246, 211, 136, 0.72)" stroke-width="1.2" />
-                    <circle cx="6" cy="6" r="1.4" fill="#46d9ec" />
-                  </svg>
-                {/each}
-
-                <div class="spec-top">
-                  <span class="spec-id">
-                    {#if task.status === 'active'}
-                      <span class="flight-dot" aria-hidden="true"></span>
-                      ❧ {task.id}
-                    {:else}
-                      ✦ {task.id}
-                    {/if}
-                  </span>
-
-                  <div class="spec-actions">
-                    <button
-                      type="button"
-                      class="pin-jewel active"
-                      aria-pressed="true"
-                      title={task.pinned ? 'Unpin from Selected Next' : 'Pinned (In Flight)'}
-                      onclick={(e) => handlePinClick(e, task.id)}
-                    >
-                      ★ Next
-                    </button>
-                    <button
-                      type="button"
-                      class="land-jewel"
-                      title="Mark done & send to Chronicle"
-                      aria-label="Complete {task.id}"
-                      onclick={(e) => handleLandClick(e, task.id)}
-                    >
-                      ✓
-                    </button>
-                  </div>
-                </div>
-
-                <button type="button" class="spec-open-btn" onclick={() => onSelectTask(task)}>
-                  <div class="spec-rule" aria-hidden="true"><span class="rule-gem">◆</span></div>
-                  <h3 class="spec-title">{task.title}</h3>
-                  {#if task.description}
-                    <p class="spec-desc">{task.description}</p>
-                  {/if}
-                  <div class="spec-meta">
-                    <span class="prio-chip">
-                      <span>{priorityGlyph[task.priority] ?? '✦'}</span>
-                      <span>{task.priority}</span>
-                    </span>
-                    {#each task.tags ?? [] as tag}
-                      <span class="tag-chip">{tag}</span>
-                    {/each}
-                    {#if task.agent_notes}
-                      <span class="agent-quill" title="Agent notes attached">🪶</span>
-                    {/if}
-                  </div>
-                </button>
-              </article>
+              {@render taskSpecimen(task, true)}
             {/each}
           </div>
         </div>
@@ -237,64 +276,9 @@
           </div>
 
           <div class="cards-field">
-          {#each remainingTasks as task (task.id)}
-            <article
-              class="kf-specimen prio-{task.priority}"
-              class:is-landing={Boolean(landingIDs[task.id])}
-              use:edgeHighlight
-            >
-              {#each ['tl', 'tr', 'bl', 'br'] as corner}
-                <svg class="spec-filigree {corner}" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M2 20 C2 7, 7 2, 20 2" fill="none" stroke="rgba(246, 211, 136, 0.52)" stroke-width="1.1" />
-                  <circle cx="6" cy="6" r="1.2" fill="#f6d388" />
-                </svg>
-              {/each}
-
-              <div class="spec-top">
-                <span class="spec-id">✦ {task.id}</span>
-                <div class="spec-actions">
-                  <button
-                    type="button"
-                    class="pin-jewel"
-                    aria-pressed="false"
-                    title="Highlight & pin to top for agents"
-                    onclick={(e) => handlePinClick(e, task.id)}
-                  >
-                    ☆ Pin
-                  </button>
-                  <button
-                    type="button"
-                    class="land-jewel"
-                    title="Mark done & send to Chronicle"
-                    aria-label="Complete {task.id}"
-                    onclick={(e) => handleLandClick(e, task.id)}
-                  >
-                    ✓
-                  </button>
-                </div>
-              </div>
-
-              <button type="button" class="spec-open-btn" onclick={() => onSelectTask(task)}>
-                <div class="spec-rule" aria-hidden="true"><span class="rule-gem">◆</span></div>
-                <h3 class="spec-title">{task.title}</h3>
-                {#if task.description}
-                  <p class="spec-desc">{task.description}</p>
-                {/if}
-                <div class="spec-meta">
-                  <span class="prio-chip">
-                    <span>{priorityGlyph[task.priority] ?? '✦'}</span>
-                    <span>{task.priority}</span>
-                  </span>
-                  {#each task.tags ?? [] as tag}
-                    <span class="tag-chip">{tag}</span>
-                  {/each}
-                  {#if task.agent_notes}
-                    <span class="agent-quill" title="Agent notes attached">🪶</span>
-                  {/if}
-                </div>
-              </button>
-            </article>
-          {/each}
+            {#each remainingTasks as task (task.id)}
+              {@render taskSpecimen(task, false)}
+            {/each}
           </div>
         </div>
       {/if}
@@ -321,7 +305,9 @@
             <article class="kf-note-card" use:edgeHighlight>
               {#if editingNoteID === note.id}
                 <textarea
+                  bind:this={noteEditEl}
                   class="kf-textarea note-edit-input"
+                  aria-label="Edit project note"
                   rows="3"
                   bind:value={editingNoteText}
                   onkeydown={handleEditNoteKeydown}

@@ -66,8 +66,14 @@ func TestCRUDAndAtomicRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t1 := b.AddTask("Low priority item", "ready", "low", "desc 1", []string{"ux"})
-	t2 := b.AddTask("Critical dive", "ready", "critical", "desc 2", []string{"core", "cli"})
+	t1, err := b.AddTask("Low priority item", "ready", "low", "desc 1", []string{"ux"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t2, err := b.AddTask("Critical dive", "ready", "critical", "desc 2", []string{"core", "cli"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if t1.ID != "KF-1" || t2.ID != "KF-2" {
 		t.Fatalf("unexpected IDs: %s, %s", t1.ID, t2.ID)
 	}
@@ -109,8 +115,12 @@ func TestPinnedPriorityAndCompletion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	b.AddTask("Low task to pin", "backlog", "low", "", nil)
-	b.AddTask("High unpinned task", "ready", "high", "", nil)
+	if _, err := b.AddTask("Low task to pin", "backlog", "low", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.AddTask("High unpinned task", "ready", "high", "", nil); err != nil {
+		t.Fatal(err)
+	}
 
 	// Pinning KF-1 should make it the #1 next task for coding agents even though KF-2 is higher priority.
 	pinned, err := b.TogglePin("KF-1")
@@ -142,8 +152,14 @@ func TestNotesCRUDAndRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	n1 := b.AddNote("Improve Art Nouveau ornamentation over time")
-	n2 := b.AddNote("Keep animations smooth on macOS WKWebView")
+	n1, err := b.AddNote("Improve Art Nouveau ornamentation over time")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n2, err := b.AddNote("Keep animations smooth on macOS WKWebView")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if n1.ID != "note-1" || n2.ID != "note-2" {
 		t.Fatalf("unexpected note IDs: %+v, %+v", n1, n2)
 	}
@@ -166,5 +182,63 @@ func TestNotesCRUDAndRoundTrip(t *testing.T) {
 	}
 	if len(loaded.Notes) != 1 || loaded.Notes[0].ID != "note-1" || loaded.Notes[0].Text != updated.Text {
 		t.Fatalf("unexpected round-tripped notes: %+v", loaded.Notes)
+	}
+}
+
+func TestValidationCloneAndMoveReordering(t *testing.T) {
+	b := &Board{
+		Project: ProjectMeta{Name: "Test", Prefix: "TST", NextID: 1},
+		Columns: DefaultColumns(),
+	}
+
+	if _, err := b.AddTask("   ", "ready", "medium", "", nil); err == nil {
+		t.Fatalf("expected error for empty task title")
+	}
+	if len(b.Tasks) != 0 || b.Project.NextID != 1 {
+		t.Fatalf("failed AddTask must not mutate board state")
+	}
+	if _, err := b.AddNote("  "); err == nil {
+		t.Fatalf("expected error for empty note text")
+	}
+
+	// Adding directly to "done" should stamp CompletedAt
+	doneTask, err := b.AddTask("Already finished", "done", "low", "", []string{"ship"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doneTask.CompletedAt == "" {
+		t.Fatalf("expected CompletedAt when adding directly to done")
+	}
+
+	t1, _ := b.AddTask("First", "ready", "medium", "", []string{"a"})
+	t2, _ := b.AddTask("Second", "ready", "medium", "", []string{"b"})
+	t3, _ := b.AddTask("Third", "ready", "medium", "", []string{"c"})
+
+	// Reorder t3 to index 0 within ready
+	if _, err := b.MoveTask(t3.ID, "ready", 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	var readyOrder []string
+	for _, tk := range b.Tasks {
+		if tk.Status == "ready" {
+			readyOrder = append(readyOrder, tk.ID)
+		}
+	}
+	if len(readyOrder) != 3 || readyOrder[0] != t3.ID || readyOrder[1] != t1.ID || readyOrder[2] != t2.ID {
+		t.Fatalf("unexpected ready order after MoveTask: %v", readyOrder)
+	}
+
+	// Deep Clone independence
+	cp := b.Clone()
+	cp.Tasks[0].Title = "Changed"
+	cp.Tasks[0].Tags[0] = "mutated"
+	if b.Tasks[0].Title == "Changed" || b.Tasks[0].Tags[0] == "mutated" {
+		t.Fatalf("Clone must not share mutable slices with original")
+	}
+
+	// Empty columns guard
+	noCols := &Board{Project: ProjectMeta{Name: "NoCols", Prefix: "NC", NextID: 1}}
+	if _, err := noCols.AddTask("Task", "ready", "low", "", nil); err == nil {
+		t.Fatalf("expected error when board has no columns")
 	}
 }

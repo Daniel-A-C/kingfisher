@@ -45,18 +45,3 @@ export function attachLightDismissFallback(
     dialog.removeEventListener('pointerup', onUp);
   };
 }
-
-export function columnGlyph(colId: string): string {
-  switch (colId.toLowerCase()) {
-    case 'backlog':
-      return '❀';
-    case 'ready':
-      return '◈';
-    case 'active':
-      return '❧';
-    case 'done':
-      return '❖';
-    default:
-      return '✦';
-  }
-}
