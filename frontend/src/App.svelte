@@ -93,11 +93,26 @@
     id: number;
   }
 
+  interface StagePane {
+    mode: ViewMode;
+    role: 'active' | 'outgoing-under' | 'outgoing-over';
+  }
+
   let viewTransition = $state<ViewTransition | null>(null);
-  let activePaneEl: HTMLElement | null = $state(null);
-  let retractPaneEl: HTMLElement | null = $state(null);
+  const paneEls: Partial<Record<ViewMode, HTMLElement>> = {};
   let arcSweepEl: HTMLElement | null = $state(null);
   let transitionSeq = 0;
+
+  function registerPane(node: HTMLElement, mode: ViewMode) {
+    paneEls[mode] = node;
+    return {
+      destroy() {
+        if (paneEls[mode] === node) {
+          delete paneEls[mode];
+        }
+      },
+    };
+  }
 
   let activeBoard = $derived(
     appState.active_tab ? appState.boards[appState.active_tab] ?? null : null
@@ -109,6 +124,17 @@
   let currentView = $derived<ViewMode>(
     showingHome ? 'home' : activeBoard ? (chronicleOpen ? 'chronicle' : 'tasks') : 'empty'
   );
+  let stagePanes = $derived.by<StagePane[]>(() => {
+    const tr = viewTransition;
+    if (!tr || tr.from === currentView) {
+      return [{ mode: currentView, role: 'active' }];
+    }
+    const outgoingRole = tr.direction === 'expand' ? 'outgoing-under' : 'outgoing-over';
+    return [
+      { mode: tr.from, role: outgoingRole },
+      { mode: currentView, role: 'active' },
+    ];
+  });
   let activeError = $derived(
     appState.active_tab ? appState.errors[appState.active_tab] : undefined
   );
@@ -194,7 +220,7 @@
     const tr = viewTransition;
     if (!tr) return;
     const { targetEl, arcEl } = untrack(() => ({
-      targetEl: tr.direction === 'expand' ? activePaneEl : retractPaneEl,
+      targetEl: paneEls[tr.direction === 'expand' ? tr.to : tr.from] ?? null,
       arcEl: arcSweepEl,
     }));
     const durationMs = tr.direction === 'expand' ? CORNER_EXPAND_MS : CORNER_RETRACT_MS;
@@ -966,38 +992,29 @@
   {/snippet}
 
   <div class="kf-view-stage">
-    <!-- Outgoing view rendered underneath during an expand (fades gently as the iris reveals the new view) -->
-    {#if viewTransition && viewTransition.direction === 'expand'}
-      <div class="kf-view-pane kf-view-outgoing-under" aria-hidden="true">
-        {@render renderView(viewTransition.from)}
+    <!-- Keyed by mode so outgoing views stay mounted in place while transitioning out
+         (preserving state & scroll position and never re-triggering mount animations) -->
+    {#each stagePanes as pane (pane.mode)}
+      {@const isExpanding = pane.role === 'active' && viewTransition?.direction === 'expand'}
+      {@const isRetracting = pane.role === 'outgoing-over' && viewTransition?.direction === 'retract'}
+      {@const revealOrigin =
+        (isExpanding || isRetracting) && viewTransition
+          ? CORNER_REVEAL_ORIGIN[viewTransition.corner]
+          : undefined}
+      <div
+        use:registerPane={pane.mode}
+        class="kf-view-pane"
+        class:kf-view-active={pane.role === 'active'}
+        class:kf-view-outgoing-under={pane.role === 'outgoing-under'}
+        class:kf-view-outgoing-over={pane.role === 'outgoing-over'}
+        class:is-expanding={isExpanding}
+        class:is-retracting={isRetracting}
+        style:--kf-reveal-origin={revealOrigin}
+        aria-hidden={pane.role !== 'active' ? 'true' : undefined}
+      >
+        {@render renderView(pane.mode)}
       </div>
-    {/if}
-
-    <!-- Active view ALWAYS stays mounted in this single stable slot (never remounts when transition ends) -->
-    <div
-      bind:this={activePaneEl}
-      class="kf-view-pane kf-view-active"
-      class:is-expanding={viewTransition?.direction === 'expand'}
-      style={viewTransition?.direction === 'expand'
-        ? `--kf-reveal-origin: ${CORNER_REVEAL_ORIGIN[viewTransition.corner]}`
-        : undefined}
-    >
-      {@render renderView(currentView)}
-    </div>
-
-    <!-- Outgoing view rendered on top during a retract (shrinks cleanly back into the corner) -->
-    {#if viewTransition && viewTransition.direction === 'retract'}
-      {#key viewTransition.id}
-        <div
-          bind:this={retractPaneEl}
-          class="kf-view-pane kf-view-outgoing-over is-retracting"
-          style="--kf-reveal-origin: {CORNER_REVEAL_ORIGIN[viewTransition.corner]}"
-          aria-hidden="true"
-        >
-          {@render renderView(viewTransition.from)}
-        </div>
-      {/key}
-    {/if}
+    {/each}
 
     <!-- Subtle gilded leading-edge arc sweep -->
     {#if viewTransition}
@@ -1007,7 +1024,7 @@
           class="kf-corner-arc-sweep"
           class:is-expanding={viewTransition.direction === 'expand'}
           class:is-retracting={viewTransition.direction === 'retract'}
-          style="--kf-reveal-origin: {CORNER_REVEAL_ORIGIN[viewTransition.corner]}"
+          style:--kf-reveal-origin={CORNER_REVEAL_ORIGIN[viewTransition.corner]}
           aria-hidden="true"
         ></div>
       {/key}

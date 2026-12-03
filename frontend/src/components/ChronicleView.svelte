@@ -2198,6 +2198,16 @@
     .gossamer-arc {
       animation: kfGossamerFlow 1.2s linear infinite;
     }
+    :global(.kf-view-outgoing-over) .main-vine-stroke,
+    :global(.kf-view-outgoing-under) .main-vine-stroke,
+    :global(.kf-view-outgoing-over) .tendril-draw,
+    :global(.kf-view-outgoing-under) .tendril-draw,
+    :global(.kf-view-outgoing-over) .blossom-node,
+    :global(.kf-view-outgoing-under) .blossom-node,
+    :global(.kf-view-outgoing-over) .commit-leaf-node,
+    :global(.kf-view-outgoing-under) .commit-leaf-node {
+      animation: none;
+    }
   }
 
   @keyframes hortaVineDraw {
@@ -2489,6 +2499,10 @@
   @media (prefers-reduced-motion: no-preference) {
     .day-folio {
       animation: kfFolioIn 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    :global(.kf-view-outgoing-over) .day-folio,
+    :global(.kf-view-outgoing-under) .day-folio {
+      animation: none;
     }
   }
 
