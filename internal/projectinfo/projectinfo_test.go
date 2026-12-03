@@ -137,3 +137,97 @@ func TestCollectAllAndBoardSummary(t *testing.T) {
 		t.Fatalf("expected next task 'High ready task', got %q", ov.Tasks.NextTaskTitle)
 	}
 }
+
+func TestCollectChronicleDataAndCommitDetail(t *testing.T) {
+	dir := t.TempDir()
+
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Alice",
+			"GIT_AUTHOR_EMAIL=alice@example.com",
+			"GIT_COMMITTER_NAME=Alice",
+			"GIT_COMMITTER_EMAIL=alice@example.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+		}
+	}
+
+	run("init", "-b", "main")
+	run("remote", "add", "origin", "https://token@github.com/example/kingfisher.git")
+
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("add", ".")
+	run("commit", "-m", "Initial genesis commit")
+
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main() {\n\tprintln(\"hi\")\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Kingfisher\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("add", ".")
+	run("commit", "-m", "feat: KNG-12 add greeting", "-m", "Detailed body line for KNG-12.")
+	run("tag", "v0.1.0")
+
+	// Dirty file for Present / Growing Tip
+	if err := os.WriteFile(filepath.Join(dir, "draft.txt"), []byte("wip"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	chron := CollectChronicleData(context.Background(), dir, 50)
+	if !chron.Stats.IsGitRepo {
+		t.Fatalf("expected IsGitRepo=true")
+	}
+	if chron.RemoteURL != "https://github.com/example/kingfisher.git" {
+		t.Fatalf("expected sanitized remote URL, got %q", chron.RemoteURL)
+	}
+	if chron.RootCommit == nil || chron.RootCommit.Subject != "Initial genesis commit" {
+		t.Fatalf("unexpected RootCommit: %+v", chron.RootCommit)
+	}
+	if len(chron.Commits) != 2 {
+		t.Fatalf("expected 2 commits, got %d", len(chron.Commits))
+	}
+	latest := chron.Commits[0]
+	if latest.Subject != "feat: KNG-12 add greeting" {
+		t.Fatalf("unexpected latest commit subject: %q", latest.Subject)
+	}
+	if len(latest.Tags) != 1 || latest.Tags[0] != "v0.1.0" {
+		t.Fatalf("expected tag v0.1.0, got %+v", latest.Tags)
+	}
+	if latest.FilesChanged != 2 || latest.Insertions == 0 {
+		t.Fatalf("expected non-zero shortstat on latest commit, got %+v", latest)
+	}
+	if len(chron.Contributors) != 1 || chron.Contributors[0].Name != "Alice" || chron.Contributors[0].Commits != 2 {
+		t.Fatalf("unexpected contributors: %+v", chron.Contributors)
+	}
+	if len(chron.DirtyFiles) != 1 {
+		t.Fatalf("expected 1 dirty file, got %+v", chron.DirtyFiles)
+	}
+
+	detail := CollectCommitDetail(context.Background(), dir, latest.Hash)
+	if detail.ShortHash != latest.ShortHash {
+		t.Fatalf("expected ShortHash %q, got %q", latest.ShortHash, detail.ShortHash)
+	}
+	if detail.Body != "Detailed body line for KNG-12." {
+		t.Fatalf("unexpected commit body: %q", detail.Body)
+	}
+	if len(detail.Files) != 2 {
+		t.Fatalf("expected 2 changed files in detail, got %+v", detail.Files)
+	}
+	if detail.TotalInsertions == 0 {
+		t.Fatalf("expected non-zero TotalInsertions")
+	}
+
+	// Non-git directory fallback
+	nonGit := t.TempDir()
+	emptyChron := CollectChronicleData(context.Background(), nonGit, 50)
+	if emptyChron.Stats.IsGitRepo || emptyChron.RootCommit != nil || len(emptyChron.Commits) != 0 {
+		t.Fatalf("expected empty chronicle for non-git dir, got %+v", emptyChron)
+	}
+}

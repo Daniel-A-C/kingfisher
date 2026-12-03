@@ -168,6 +168,45 @@ export interface GitCommit {
   subject: string;
   author: string;
   date: string;
+  files_changed?: number;
+  insertions?: number;
+  deletions?: number;
+  tags?: string[];
+  is_merge?: boolean;
+}
+
+export interface ContributorStat {
+  name: string;
+  commits: number;
+}
+
+export interface ChronicleData {
+  stats: GitStats;
+  remote_url?: string;
+  root_commit?: GitCommit;
+  commits: GitCommit[];
+  contributors: ContributorStat[];
+  dirty_files: string[];
+}
+
+export interface CommitFileStat {
+  path: string;
+  insertions: number;
+  deletions: number;
+  binary?: boolean;
+}
+
+export interface CommitDetail {
+  hash: string;
+  short_hash: string;
+  date: string;
+  author: string;
+  author_email?: string;
+  subject: string;
+  body?: string;
+  files: CommitFileStat[];
+  total_insertions: number;
+  total_deletions: number;
 }
 
 export interface TaskSummary {

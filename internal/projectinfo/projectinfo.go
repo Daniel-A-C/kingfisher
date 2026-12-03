@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -43,11 +44,54 @@ type GitStats struct {
 
 // GitCommit represents a single Git commit entry for the Conservatory Chronicle timeline.
 type GitCommit struct {
-	Hash      string `json:"hash"`
-	ShortHash string `json:"short_hash"`
-	Subject   string `json:"subject"`
-	Author    string `json:"author"`
-	Date      string `json:"date"`
+	Hash         string   `json:"hash"`
+	ShortHash    string   `json:"short_hash"`
+	Subject      string   `json:"subject"`
+	Author       string   `json:"author"`
+	Date         string   `json:"date"`
+	FilesChanged int      `json:"files_changed,omitempty"`
+	Insertions   int      `json:"insertions,omitempty"`
+	Deletions    int      `json:"deletions,omitempty"`
+	Tags         []string `json:"tags,omitempty"`
+	IsMerge      bool     `json:"is_merge,omitempty"`
+}
+
+// ContributorStat summarizes commit counts per repository contributor.
+type ContributorStat struct {
+	Name    string `json:"name"`
+	Commits int    `json:"commits"`
+}
+
+// ChronicleData bundles repository genesis, commit history, stats, and live working tree info for the Chronicle.
+type ChronicleData struct {
+	Stats        GitStats          `json:"stats"`
+	RemoteURL    string            `json:"remote_url,omitempty"`
+	RootCommit   *GitCommit        `json:"root_commit,omitempty"`
+	Commits      []GitCommit       `json:"commits"`
+	Contributors []ContributorStat `json:"contributors"`
+	DirtyFiles   []string          `json:"dirty_files"`
+}
+
+// CommitFileStat holds per-file diff line counts for a single commit.
+type CommitFileStat struct {
+	Path       string `json:"path"`
+	Insertions int    `json:"insertions"`
+	Deletions  int    `json:"deletions"`
+	Binary     bool   `json:"binary,omitempty"`
+}
+
+// CommitDetail holds full message body and per-file diff stats for an inspected Git commit.
+type CommitDetail struct {
+	Hash            string           `json:"hash"`
+	ShortHash       string           `json:"short_hash"`
+	Date            string           `json:"date"`
+	Author          string           `json:"author"`
+	AuthorEmail     string           `json:"author_email,omitempty"`
+	Subject         string           `json:"subject"`
+	Body            string           `json:"body,omitempty"`
+	Files           []CommitFileStat `json:"files"`
+	TotalInsertions int              `json:"total_insertions"`
+	TotalDeletions  int              `json:"total_deletions"`
 }
 
 // TaskSummary summarizes a project's Kingfisher board task counts.
@@ -481,6 +525,81 @@ func runGitRaw(ctx context.Context, dir string, args ...string) ([]byte, error) 
 	return cmd.Output()
 }
 
+var (
+	reFilesChanged = regexp.MustCompile(`(\d+)\s+files?\s+changed`)
+	reInsertions   = regexp.MustCompile(`(\d+)\s+insertions?\(\+\)`)
+	reDeletions    = regexp.MustCompile(`(\d+)\s+deletions?\(-\)`)
+	reURLCreds     = regexp.MustCompile(`^(https?://)[^/@]+@`)
+)
+
+func parseTagsFromDecorations(dec string) []string {
+	if strings.TrimSpace(dec) == "" {
+		return nil
+	}
+	var tags []string
+	for _, part := range strings.Split(dec, ",") {
+		p := strings.TrimSpace(part)
+		if strings.HasPrefix(p, "tag: ") {
+			tag := strings.TrimSpace(strings.TrimPrefix(p, "tag: "))
+			if tag != "" {
+				tags = append(tags, tag)
+			}
+		}
+	}
+	return tags
+}
+
+func parseShortStat(line string) (files, ins, del int) {
+	if m := reFilesChanged.FindStringSubmatch(line); len(m) == 2 {
+		files, _ = strconv.Atoi(m[1])
+	}
+	if m := reInsertions.FindStringSubmatch(line); len(m) == 2 {
+		ins, _ = strconv.Atoi(m[1])
+	}
+	if m := reDeletions.FindStringSubmatch(line); len(m) == 2 {
+		del, _ = strconv.Atoi(m[1])
+	}
+	return files, ins, del
+}
+
+func parseCommitRecord(record string) (GitCommit, bool) {
+	lines := strings.Split(strings.TrimSpace(record), "\n")
+	if len(lines) == 0 {
+		return GitCommit{}, false
+	}
+	header := strings.TrimSpace(lines[0])
+	if header == "" {
+		return GitCommit{}, false
+	}
+	parts := strings.SplitN(header, "\x1f", 7)
+	if len(parts) < 7 {
+		return GitCommit{}, false
+	}
+	c := GitCommit{
+		Hash:      parts[0],
+		ShortHash: parts[1],
+		Date:      parts[2],
+		Author:    parts[3],
+		Tags:      parseTagsFromDecorations(parts[4]),
+		IsMerge:   len(strings.Fields(parts[5])) > 1,
+		Subject:   parts[6],
+	}
+	for _, extra := range lines[1:] {
+		trimmed := strings.TrimSpace(extra)
+		if trimmed == "" {
+			continue
+		}
+		files, ins, del := parseShortStat(trimmed)
+		if files > 0 || ins > 0 || del > 0 {
+			c.FilesChanged = files
+			c.Insertions = ins
+			c.Deletions = del
+			break
+		}
+	}
+	return c, true
+}
+
 // CollectGitCommits returns recent Git commits for projectDir (newest first) for Chronicle display.
 func CollectGitCommits(ctx context.Context, projectDir string, limit int) []GitCommit {
 	if limit <= 0 {
@@ -500,30 +619,172 @@ func CollectGitCommits(ctx context.Context, projectDir string, limit int) []GitC
 		"log",
 		"-n",
 		strconv.Itoa(limit),
-		"--format=%H%x1f%h%x1f%cI%x1f%an%x1f%s",
+		"--format=%x1e%H%x1f%h%x1f%cI%x1f%an%x1f%D%x1f%P%x1f%s",
+		"--shortstat",
 	)
 	if err != nil {
 		return []GitCommit{}
 	}
 
-	rawLines := strings.Split(strings.TrimSpace(out), "\n")
-	commits := make([]GitCommit, 0, len(rawLines))
-	for _, line := range rawLines {
-		line = strings.TrimSpace(line)
-		if line == "" {
+	records := strings.Split(out, "\x1e")
+	commits := make([]GitCommit, 0, len(records))
+	for _, rec := range records {
+		if strings.TrimSpace(rec) == "" {
 			continue
 		}
-		parts := strings.SplitN(line, "\x1f", 5)
-		if len(parts) < 5 {
-			continue
+		if c, ok := parseCommitRecord(rec); ok {
+			commits = append(commits, c)
 		}
-		commits = append(commits, GitCommit{
-			Hash:      parts[0],
-			ShortHash: parts[1],
-			Date:      parts[2],
-			Author:    parts[3],
-			Subject:   parts[4],
-		})
 	}
 	return commits
+}
+
+// CollectChronicleData gathers complete Git repository genesis, stats, contributors, dirty files, and commit history.
+func CollectChronicleData(ctx context.Context, projectDir string, limit int) ChronicleData {
+	data := ChronicleData{
+		Stats:        CollectGitStats(ctx, projectDir),
+		Commits:      []GitCommit{},
+		Contributors: []ContributorStat{},
+		DirtyFiles:   []string{},
+	}
+	if !data.Stats.IsGitRepo {
+		return data
+	}
+
+	// Remote origin URL (sanitize embedded credentials if present)
+	if remote, err := runGit(ctx, projectDir, "remote", "get-url", "origin"); err == nil {
+		cleaned := strings.TrimSpace(remote)
+		cleaned = reURLCreds.ReplaceAllString(cleaned, "$1")
+		data.RemoteURL = cleaned
+	}
+
+	// True root commit(s) of the repository
+	if rootsOut, err := runGit(ctx, projectDir, "rev-list", "--max-parents=0", "HEAD"); err == nil {
+		rootHashes := strings.Fields(strings.TrimSpace(rootsOut))
+		if len(rootHashes) > 0 {
+			// rev-list outputs newest-first; the last entry is the earliest root commit
+			rootHash := rootHashes[len(rootHashes)-1]
+			if showOut, showErr := runGit(
+				ctx,
+				projectDir,
+				"show",
+				"-s",
+				"--format=%H%x1f%h%x1f%cI%x1f%an%x1f%D%x1f%P%x1f%s",
+				rootHash,
+			); showErr == nil {
+				if rc, ok := parseCommitRecord(showOut); ok {
+					data.RootCommit = &rc
+				}
+			}
+		}
+	}
+
+	// Contributor breakdown
+	if shortlog, err := runGit(ctx, projectDir, "shortlog", "-sn", "HEAD"); err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(shortlog), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			fields := strings.SplitN(line, "\t", 2)
+			if len(fields) != 2 {
+				continue
+			}
+			cnt, parseErr := strconv.Atoi(strings.TrimSpace(fields[0]))
+			name := strings.TrimSpace(fields[1])
+			if parseErr == nil && name != "" {
+				data.Contributors = append(data.Contributors, ContributorStat{
+					Name:    name,
+					Commits: cnt,
+				})
+			}
+		}
+	}
+
+	// Working tree dirty files (up to 25 for compact display)
+	if porcelain, err := runGit(ctx, projectDir, "status", "--porcelain"); err == nil {
+		trimmed := strings.TrimRight(porcelain, "\r\n")
+		if trimmed != "" {
+			lines := strings.Split(trimmed, "\n")
+			const maxDirty = 25
+			for i, l := range lines {
+				if i >= maxDirty {
+					break
+				}
+				if strings.TrimSpace(l) != "" {
+					data.DirtyFiles = append(data.DirtyFiles, l)
+				}
+			}
+		}
+	}
+
+	data.Commits = CollectGitCommits(ctx, projectDir, limit)
+	return data
+}
+
+// CollectCommitDetail returns full commit message body and per-file diff stats for a single Git commit.
+func CollectCommitDetail(ctx context.Context, projectDir, hash string) CommitDetail {
+	detail := CommitDetail{
+		Files: []CommitFileStat{},
+	}
+	hash = strings.TrimSpace(hash)
+	if hash == "" || strings.HasPrefix(hash, "-") {
+		return detail
+	}
+	if info, err := os.Stat(projectDir); err != nil || !info.IsDir() {
+		return detail
+	}
+
+	out, err := runGit(
+		ctx,
+		projectDir,
+		"show",
+		"--numstat",
+		"--format=%H%x1f%h%x1f%cI%x1f%an%x1f%ae%x1f%s%x1f%b%x1e",
+		hash,
+	)
+	if err != nil {
+		return detail
+	}
+
+	sections := strings.SplitN(out, "\x1e", 2)
+	if len(sections) == 0 {
+		return detail
+	}
+	parts := strings.SplitN(sections[0], "\x1f", 7)
+	if len(parts) < 7 {
+		return detail
+	}
+	detail.Hash = strings.TrimSpace(parts[0])
+	detail.ShortHash = strings.TrimSpace(parts[1])
+	detail.Date = strings.TrimSpace(parts[2])
+	detail.Author = strings.TrimSpace(parts[3])
+	detail.AuthorEmail = strings.TrimSpace(parts[4])
+	detail.Subject = strings.TrimSpace(parts[5])
+	detail.Body = strings.TrimSpace(parts[6])
+
+	if len(sections) == 2 {
+		for _, line := range strings.Split(sections[1], "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			cols := strings.SplitN(line, "\t", 3)
+			if len(cols) != 3 {
+				continue
+			}
+			fs := CommitFileStat{Path: cols[2]}
+			if cols[0] == "-" && cols[1] == "-" {
+				fs.Binary = true
+			} else {
+				fs.Insertions, _ = strconv.Atoi(cols[0])
+				fs.Deletions, _ = strconv.Atoi(cols[1])
+				detail.TotalInsertions += fs.Insertions
+				detail.TotalDeletions += fs.Deletions
+			}
+			detail.Files = append(detail.Files, fs)
+		}
+	}
+
+	return detail
 }

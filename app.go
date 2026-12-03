@@ -316,6 +316,24 @@ func (a *App) GetProjectCommits(projectPath string, limit int) []projectinfo.Git
 	return projectinfo.CollectGitCommits(ctx, projectPath, limit)
 }
 
+// GetProjectChronicle returns full Git Chronicle data (genesis root commit, stats, contributors, dirty files, commits).
+func (a *App) GetProjectChronicle(projectPath string, limit int) projectinfo.ChronicleData {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return projectinfo.CollectChronicleData(ctx, projectPath, limit)
+}
+
+// GetCommitDetail returns full message body and per-file diff stats for an inspected commit.
+func (a *App) GetCommitDetail(projectPath string, hash string) projectinfo.CommitDetail {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return projectinfo.CollectCommitDetail(ctx, projectPath, hash)
+}
+
 // OpenProjectTab loads a project's .kingfisher.yaml, registers it, starts watching it, and switches to its tab.
 func (a *App) OpenProjectTab(projectDir string) (AppState, error) {
 	abs, err := filepath.Abs(registry.ExpandHome(projectDir))

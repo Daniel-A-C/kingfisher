@@ -8,6 +8,8 @@ import type {
   CaptureBatchResponse,
   CaptureNoteResponse,
   CaptureResponse,
+  ChronicleData,
+  CommitDetail,
   GitCommit,
   Preferences,
   ProjectOverview,
@@ -24,6 +26,8 @@ declare global {
           ScanProjects(): Promise<AppState>;
           GetProjectOverviews(): Promise<ProjectOverview[]>;
           GetProjectCommits(projectPath: string, limit: number): Promise<GitCommit[]>;
+          GetProjectChronicle(projectPath: string, limit: number): Promise<ChronicleData>;
+          GetCommitDetail(projectPath: string, hash: string): Promise<CommitDetail>;
           OpenProjectTab(path: string): Promise<AppState>;
           CloseProjectTab(path: string): Promise<AppState>;
           SetActiveTab(path: string): Promise<AppState>;
@@ -105,6 +109,10 @@ export const api = {
   getProjectOverviews: () => backend().GetProjectOverviews(),
   getProjectCommits: (projectPath: string, limit = 180) =>
     backend().GetProjectCommits(projectPath, limit),
+  getProjectChronicle: (projectPath: string, limit = 180) =>
+    backend().GetProjectChronicle(projectPath, limit),
+  getCommitDetail: (projectPath: string, hash: string) =>
+    backend().GetCommitDetail(projectPath, hash),
   openProjectTab: (path: string) => backend().OpenProjectTab(path),
   closeProjectTab: (path: string) => backend().CloseProjectTab(path),
   setActiveTab: (path: string) => backend().SetActiveTab(path),
