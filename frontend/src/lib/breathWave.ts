@@ -17,6 +17,7 @@ const SURFACE_SELECTOR = [
   '.aviary-arch',
   '.chronicle-header',
   '.day-panel',
+  '.day-folio',
   '.completed-card',
   '.kf-tab',
 ].join(', ');
@@ -25,6 +26,7 @@ const NODE_ONLY_SELECTOR = [
   '.zone-header',
   '.vine-separator',
   '.vine-stage',
+  '.chronicle-toolbar',
   '.header-action',
   '.new-tab-btn',
 ].join(', ');

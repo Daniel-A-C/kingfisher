@@ -12,6 +12,15 @@
     isoDayKey,
     type ChronicleDayCluster,
   } from '../lib/chronicle';
+  import {
+    buildBotanicalLeafGeometry,
+    buildGossamerLinkArc,
+    buildRosetteGeometry,
+    buildWildTendrils,
+    type BotanicalLeafGeometry,
+    type RosetteGeometry,
+    type WildTendril,
+  } from '../lib/chronicleArt';
   import type { Board, ChronicleData, CommitDetail, GitCommit, Task } from '../lib/types';
 
   interface Props {
@@ -48,6 +57,7 @@
     color: string;
     stemPath: string;
     delayMs: number;
+    rosette: RosetteGeometry;
   }
 
   interface CommitLeafNode {
@@ -57,6 +67,7 @@
     size: number;
     stemPath: string;
     delayMs: number;
+    leaf: BotanicalLeafGeometry;
   }
 
   interface DayBranch {
@@ -432,6 +443,7 @@
           color: blossomColor(task),
           stemPath,
           delayMs: 120 + Math.min(dayIdx * 45 + ti * 30, 560),
+          rosette: buildRosetteGeometry(cx, cy, blossomRadius(task.priority), task.priority),
         };
       });
 
@@ -446,13 +458,15 @@
         const ctrlX = anchor.x + spread * 0.4;
         const ctrlY = anchor.y + leafDir * (reach * 0.52);
         const stemPath = `M ${anchor.x} ${anchor.y} Q ${ctrlX} ${ctrlY}, ${cx} ${cy}`;
+        const leafSize = commitLeafSize(commit);
         return {
           commit,
           cx,
           cy,
-          size: commitLeafSize(commit),
+          size: leafSize,
           stemPath,
           delayMs: 160 + Math.min(dayIdx * 45 + ci * 24, 600),
+          leaf: buildBotanicalLeafGeometry(cx, cy, leafSize, anchor.x, anchor.y, Boolean(commit.is_merge)),
         };
       });
 
@@ -466,8 +480,81 @@
       };
     });
 
-    return { width, mainPath, rootPoint, presentPoint, branches, monthDividers };
+    const taskCoords = new Map<string, { x: number; y: number }>();
+    const commitCoords = new Map<string, { x: number; y: number }>();
+    for (const br of branches) {
+      for (const b of br.blossoms) taskCoords.set(b.task.id, { x: b.cx, y: b.cy });
+      for (const lf of br.leaves) commitCoords.set(lf.commit.hash, { x: lf.cx, y: lf.cy });
+    }
+
+    const wildTendrils: WildTendril[] = buildWildTendrils(allPoints);
+
+    return {
+      width,
+      mainPath,
+      rootPoint,
+      presentPoint,
+      branches,
+      monthDividers,
+      wildTendrils,
+      taskCoords,
+      commitCoords,
+    };
   });
+
+  // Gossamer hover link arcs connecting hovered tasks <-> auto-linked commits
+  let gossamerArcs = $derived.by<{ id: string; d: string; x1: number; y1: number; x2: number; y2: number }[]>(() => {
+    if (!showTasks || !showCommits) return [];
+    const arcs: { id: string; d: string; x1: number; y1: number; x2: number; y2: number }[] = [];
+    if (hoveredTaskId) {
+      const a = vineGeometry.taskCoords.get(hoveredTaskId);
+      if (a) {
+        for (const c of links.taskToCommits.get(hoveredTaskId) ?? []) {
+          const b = vineGeometry.commitCoords.get(c.hash);
+          if (b) {
+            arcs.push({
+              id: `${hoveredTaskId}-${c.hash}`,
+              d: buildGossamerLinkArc(a.x, a.y, b.x, b.y),
+              x1: a.x,
+              y1: a.y,
+              x2: b.x,
+              y2: b.y,
+            });
+          }
+        }
+      }
+    } else if (hoveredCommitHash) {
+      const a = vineGeometry.commitCoords.get(hoveredCommitHash);
+      if (a) {
+        for (const t of links.commitToTasks.get(hoveredCommitHash) ?? []) {
+          const b = vineGeometry.taskCoords.get(t.id);
+          if (b) {
+            arcs.push({
+              id: `${hoveredCommitHash}-${t.id}`,
+              d: buildGossamerLinkArc(a.x, a.y, b.x, b.y),
+              x1: a.x,
+              y1: a.y,
+              x2: b.x,
+              y2: b.y,
+            });
+          }
+        }
+      }
+    }
+    return arcs;
+  });
+
+  let folioAnimKey = $derived(
+    selectedTarget
+      ? selectedTarget.kind === 'day'
+        ? `day-${selectedTarget.dateKey}`
+        : selectedTarget.kind
+      : 'none'
+  );
+
+  let hasLivePulse = $derived(
+    activeTasks.length > 0 || (chronicle?.stats.dirty_count ?? 0) > 0
+  );
 
   function scrollToTarget(target: FolioTarget) {
     if (!scrollEl) return;
@@ -747,462 +834,700 @@
       </div>
     </div>
 
-    <!-- Living Horta Vine Conservatory Canvas -->
-    <div
-      class="vine-stage kf-scroll"
-      bind:this={scrollEl}
-      onscroll={() => (tooltip = null)}
-    >
-      <svg
-        class="vine-svg"
-        width={vineGeometry.width}
-        height={svgHeight}
-        viewBox="0 0 {vineGeometry.width} {svgHeight}"
-        role="img"
-        aria-label="Living Art Nouveau vine showing {doneTasks.length} completed tasks and {gitCommits.length} Git commits across {dayClusters.length} days"
+    <!-- Living Horta Vine Conservatory Glasshouse Frame -->
+    <div class="vine-stage-frame">
+      <!-- Four subtle gilded Art Nouveau corner spandrel overlays (anchored to visible glasshouse frame) -->
+      <svg class="stage-spandrel tl" viewBox="0 0 42 42" aria-hidden="true">
+        <path d="M2 38 C2 14, 14 2, 38 2" fill="none" stroke="rgba(246, 211, 136, 0.58)" stroke-width="1.35" stroke-linecap="round" />
+        <path d="M6 28 C8 14, 14 8, 28 6" fill="none" stroke="rgba(150, 38, 48, 0.58)" stroke-width="1" stroke-linecap="round" />
+        <circle cx="9.5" cy="9.5" r="2.2" fill="#46d9ec" stroke="#f6d388" stroke-width="0.8" />
+      </svg>
+      <svg class="stage-spandrel tr" viewBox="0 0 42 42" aria-hidden="true">
+        <g transform="translate(42 0) scale(-1 1)">
+          <path d="M2 38 C2 14, 14 2, 38 2" fill="none" stroke="rgba(246, 211, 136, 0.58)" stroke-width="1.35" stroke-linecap="round" />
+          <path d="M6 28 C8 14, 14 8, 28 6" fill="none" stroke="rgba(150, 38, 48, 0.58)" stroke-width="1" stroke-linecap="round" />
+          <circle cx="9.5" cy="9.5" r="2.2" fill="#46d9ec" stroke="#f6d388" stroke-width="0.8" />
+        </g>
+      </svg>
+      <svg class="stage-spandrel bl" viewBox="0 0 42 42" aria-hidden="true">
+        <g transform="translate(0 42) scale(1 -1)">
+          <path d="M2 38 C2 14, 14 2, 38 2" fill="none" stroke="rgba(246, 211, 136, 0.45)" stroke-width="1.25" stroke-linecap="round" />
+          <circle cx="9.5" cy="9.5" r="1.8" fill="#f6d388" opacity="0.7" />
+        </g>
+      </svg>
+      <svg class="stage-spandrel br" viewBox="0 0 42 42" aria-hidden="true">
+        <g transform="translate(42 42) scale(-1 -1)">
+          <path d="M2 38 C2 14, 14 2, 38 2" fill="none" stroke="rgba(246, 211, 136, 0.45)" stroke-width="1.25" stroke-linecap="round" />
+          <circle cx="9.5" cy="9.5" r="1.8" fill="#f6d388" opacity="0.7" />
+        </g>
+      </svg>
+
+      <div
+        class="vine-stage kf-scroll"
+        bind:this={scrollEl}
+        onscroll={() => (tooltip = null)}
       >
-        <defs>
-          <linearGradient id="hortaStemGold" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="rgba(220, 162, 72, 0.55)" />
-            <stop offset="50%" stop-color="#f6d388" />
-            <stop offset="100%" stop-color="#46d9ec" />
-          </linearGradient>
-        </defs>
+        <svg
+          class="vine-svg"
+          width={vineGeometry.width}
+          height={svgHeight}
+          viewBox="0 0 {vineGeometry.width} {svgHeight}"
+          role="img"
+          aria-label="Living Art Nouveau vine showing {doneTasks.length} completed tasks and {gitCommits.length} Git commits across {dayClusters.length} days"
+        >
+          <defs>
+            <linearGradient id="hortaStemGold" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="rgba(220, 162, 72, 0.58)" />
+              <stop offset="48%" stop-color="#f6d388" />
+              <stop offset="100%" stop-color="#46d9ec" />
+            </linearGradient>
+            <linearGradient id="hortaSapShimmer" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#fff4d1" />
+              <stop offset="50%" stop-color="#46d9ec" />
+              <stop offset="100%" stop-color="#fff4d1" />
+            </linearGradient>
+            <linearGradient id="hortaGossamerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#f6d388" />
+              <stop offset="50%" stop-color="#46d9ec" />
+              <stop offset="100%" stop-color="#82e6be" />
+            </linearGradient>
+            <radialGradient id="hortaEmeraldGlass" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#8cf2ca" />
+              <stop offset="55%" stop-color="#2f9e7a" />
+              <stop offset="100%" stop-color="#144d3c" />
+            </radialGradient>
+            <radialGradient id="hortaCeruleanGlass" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#aef4ff" />
+              <stop offset="60%" stop-color="#46d9ec" />
+              <stop offset="100%" stop-color="#0f5c6b" />
+            </radialGradient>
+          </defs>
 
-        <!-- Conservatory arch ribs -->
-        <path
-          d="M 24 {svgHeight - 12} C 24 44, {vineGeometry.width * 0.25} 14, {vineGeometry.width * 0.5} 14 C {vineGeometry.width * 0.75} 14, {vineGeometry.width - 24} 44, {vineGeometry.width - 24} {svgHeight - 12}"
-          fill="none"
-          stroke="rgba(246, 211, 136, 0.2)"
-          stroke-width="1.4"
-        />
-
-        <!-- Month boundary dividers -->
-        {#each vineGeometry.monthDividers as div (div.label + div.x)}
-          <g class="month-divider" aria-hidden="true">
-            <line
-              x1={div.x}
-              y1="26"
-              x2={div.x}
-              y2={svgHeight - 22}
-              stroke="rgba(246, 211, 136, 0.16)"
-              stroke-width="1"
-              stroke-dasharray="4 4"
-            />
-            <text x={div.x} y="22" text-anchor="middle" class="month-label">
-              {div.label}
-            </text>
-          </g>
-        {/each}
-
-        <!-- Sweeping Double Whiplash Main Vine -->
-        <path
-          class="main-vine-stroke"
-          d={vineGeometry.mainPath}
-          fill="none"
-          stroke="url(#hortaStemGold)"
-          stroke-width="3"
-          stroke-linecap="round"
-          pathLength="1000"
-        />
-        <path
-          class="main-vine-echo"
-          d={vineGeometry.mainPath}
-          fill="none"
-          stroke="rgba(150, 38, 48, 0.55)"
-          stroke-width="1.4"
-          transform="translate(0 6)"
-        />
-
-        <!-- Far-Left Git Repository Genesis "Root" Node -->
-        {#if vineGeometry.rootPoint && rootCommit}
-          {@const rp = vineGeometry.rootPoint}
-          {@const isRootSelected = selectedTarget?.kind === 'root'}
-          <g
-            class="bookend-node root-node"
-            class:is-selected={isRootSelected}
-            role="button"
-            tabindex="0"
-            aria-label="Repository Genesis: {rootCommit.subject}"
-            onmouseenter={(e) =>
-              showTooltip(e, {
-                accent: 'root',
-                badge: '❖ Repo Genesis',
-                title: rootCommit.subject,
-                meta: `${formatDayLabels(isoDayKey(rootCommit.date)).full} · ${pulseStats.repoAgeLabel}`,
-                hint: `${chronicle?.stats.commit_count ?? 0} lifetime commits · Click for Repo Folio`,
-              })}
-            onmouseleave={clearTooltip}
-            onclick={() => selectStop({ kind: 'root' })}
-            onkeydown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                selectStop({ kind: 'root' });
-              }
-            }}
-          >
-            <!-- Subtle grounding root tendrils -->
+          <!-- Layered Horta Conservatory Vaulted Iron-and-Glass Arch Ribs -->
+          <g class="conservatory-ribs" aria-hidden="true">
             <path
-              d="M {rp.x} {rp.y + 10} Q {rp.x - 16} {rp.y + 26}, {rp.x - 26} {rp.y + 34} M {rp.x} {rp.y + 10} Q {rp.x + 14} {rp.y + 26}, {rp.x + 22} {rp.y + 34}"
+              d="M 24 {svgHeight - 10} C 24 42, {vineGeometry.width * 0.25} 12, {vineGeometry.width * 0.5} 12 C {vineGeometry.width * 0.75} 12, {vineGeometry.width - 24} 42, {vineGeometry.width - 24} {svgHeight - 10}"
               fill="none"
-              stroke="rgba(220, 162, 72, 0.5)"
-              stroke-width="1.4"
-              stroke-linecap="round"
+              stroke="rgba(246, 211, 136, 0.24)"
+              stroke-width="1.5"
             />
-            <circle
-              cx={rp.x}
-              cy={rp.y}
-              r={isRootSelected ? 17 : 14}
-              fill="rgba(220, 162, 72, 0.16)"
+            <path
+              d="M 46 {svgHeight - 10} C 46 60, {vineGeometry.width * 0.28} 26, {vineGeometry.width * 0.5} 26 C {vineGeometry.width * 0.72} 26, {vineGeometry.width - 46} 60, {vineGeometry.width - 46} {svgHeight - 10}"
+              fill="none"
+              stroke="rgba(150, 38, 48, 0.22)"
+              stroke-width="1"
             />
-            <polygon
-              points="{rp.x},{rp.y - 11} {rp.x + 11},{rp.y} {rp.x},{rp.y + 11} {rp.x - 11},{rp.y}"
-              fill="#15282c"
-              stroke={isRootSelected ? '#46d9ec' : '#f6d388'}
-              stroke-width="2"
-            />
-            <circle
-              cx={rp.x}
-              cy={rp.y}
-              r="3.5"
-              fill={isRootSelected ? '#46d9ec' : '#f6d388'}
-            />
-            <text
-              x={rp.x}
-              y={rp.y - 18}
-              text-anchor="middle"
-              class="bookend-label"
-              class:active={isRootSelected}
-            >
-              ROOT
-            </text>
-            <text x={rp.x} y={rp.y + 46} text-anchor="middle" class="day-label">
-              {formatDayLabels(isoDayKey(rootCommit.date)).short}
-            </text>
+            <!-- Crown Finial Medallion at Apex of Vault -->
+            <circle cx={vineGeometry.width * 0.5} cy="12" r="4" fill="#091d23" stroke="rgba(246, 211, 136, 0.45)" stroke-width="1" />
+            <circle cx={vineGeometry.width * 0.5} cy="12" r="1.5" fill="rgba(70, 217, 236, 0.65)" />
           </g>
-        {/if}
 
-        <!-- Day Branches & Glowing Jewel Blossoms -->
-        {#each vineGeometry.branches as branch (branch.cluster.dateKey)}
-          {@const isSelectedDay =
-            selectedTarget?.kind === 'day' && selectedTarget.dateKey === branch.cluster.dateKey}
-          <g class="day-group" class:selected-day={isSelectedDay}>
-            <!-- Task tendrils -->
-            {#if showTasks}
-              {#each branch.blossoms as b (b.task.id)}
-                {@const dimmed = isFiltering && !taskMatchesFilter(b.task)}
-                <path
-                  class="tendril-stroke"
-                  class:is-dimmed={dimmed}
-                  d={b.stemPath}
-                  fill="none"
-                  stroke={isSelectedDay ? '#46d9ec' : 'rgba(246, 211, 136, 0.65)'}
-                  stroke-width={isSelectedDay ? '1.7' : '1.25'}
-                />
-              {/each}
-            {/if}
+          <!-- Leaded Conservatory Month Mullions -->
+          {#each vineGeometry.monthDividers as div (div.label + div.x)}
+            <g class="month-divider" aria-hidden="true">
+              <line
+                x1={div.x}
+                y1="28"
+                x2={div.x}
+                y2={svgHeight - 20}
+                stroke="rgba(246, 211, 136, 0.2)"
+                stroke-width="1"
+                stroke-dasharray="4 4"
+              />
+              <polygon
+                points="{div.x},25 {div.x + 3},28 {div.x},31 {div.x - 3},28"
+                fill="rgba(246, 211, 136, 0.45)"
+              />
+              <polygon
+                points="{div.x},{svgHeight - 23} {div.x + 3},{svgHeight - 20} {div.x},{svgHeight - 17} {div.x - 3},{svgHeight - 20}"
+                fill="rgba(246, 211, 136, 0.35)"
+              />
+              <text x={div.x} y="20" text-anchor="middle" class="month-label">
+                {div.label}
+              </text>
+            </g>
+          {/each}
 
-            <!-- Commit tendrils -->
-            {#if showCommits}
-              {#each branch.leaves as lf (lf.commit.hash)}
-                {@const dimmed = isFiltering && !commitMatchesFilter(lf.commit)}
-                <path
-                  class="tendril-stroke git-tendril"
-                  class:is-dimmed={dimmed}
-                  d={lf.stemPath}
-                  fill="none"
-                  stroke={isSelectedDay ? '#6be0b0' : 'rgba(107, 181, 148, 0.55)'}
-                  stroke-width={isSelectedDay ? '1.35' : '1.05'}
-                  stroke-dasharray="3 2.5"
-                />
-              {/each}
-            {/if}
+          <!-- Delicate Wild Horta Whiplash Curls & Buds along empty vine spans -->
+          <g class="wild-tendrils" aria-hidden="true">
+            {#each vineGeometry.wildTendrils as wt, idx (idx)}
+              <path
+                d={wt.curlPath}
+                fill="none"
+                stroke="rgba(246, 211, 136, 0.24)"
+                stroke-width="1.05"
+                stroke-linecap="round"
+              />
+              <circle cx={wt.budX} cy={wt.budY} r="1.9" fill="rgba(246, 211, 136, 0.4)" />
+            {/each}
+          </g>
 
-            <!-- Release / Git tag badge on the day branch -->
-            {#if branch.cluster.tags.length > 0}
-              <g class="tag-milestone" aria-hidden="true">
-                <rect
-                  x={branch.stemX - 28}
-                  y={branch.goUp ? branch.stemY + 30 : branch.stemY - 38}
-                  width="56"
-                  height="15"
-                  rx="7.5"
-                  fill="rgba(220, 162, 72, 0.2)"
-                  stroke="#f6d388"
-                  stroke-width="1"
-                />
-                <text
-                  x={branch.stemX}
-                  y={branch.goUp ? branch.stemY + 41 : branch.stemY - 27}
-                  text-anchor="middle"
-                  class="tag-milestone-text"
-                >
-                  🏷 {branch.cluster.tags[0]}
-                </text>
-              </g>
-            {/if}
+          <!-- Sweeping Braided Double Whiplash Main Vine + Living Sap Shimmer -->
+          <path
+            class="main-vine-echo"
+            d={vineGeometry.mainPath}
+            fill="none"
+            stroke="rgba(150, 38, 48, 0.58)"
+            stroke-width="1.5"
+            transform="translate(0 6)"
+          />
+          <path
+            class="main-vine-stroke"
+            d={vineGeometry.mainPath}
+            fill="none"
+            stroke="url(#hortaStemGold)"
+            stroke-width="3"
+            stroke-linecap="round"
+            pathLength="1000"
+          />
+          <path
+            class="vine-sap-shimmer"
+            d={vineGeometry.mainPath}
+            fill="none"
+            stroke="url(#hortaSapShimmer)"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            pathLength="1000"
+            aria-hidden="true"
+          />
 
-            <!-- Day Stem Medallion -->
+          <!-- Far-Left Git Repository Genesis "Root" Taproot Medallion -->
+          {#if vineGeometry.rootPoint && rootCommit}
+            {@const rp = vineGeometry.rootPoint}
+            {@const isRootSelected = selectedTarget?.kind === 'root'}
             <g
-              class="day-node"
+              class="bookend-node root-node"
+              class:is-selected={isRootSelected}
               role="button"
               tabindex="0"
-              aria-label="Inspect {branch.cluster.fullLabel}: {branch.cluster.tasks.length} tasks, {branch.cluster.commits.length} commits"
+              aria-label="Repository Genesis: {rootCommit.subject}"
               onmouseenter={(e) =>
                 showTooltip(e, {
-                  accent: 'day',
-                  badge: `❧ ${branch.cluster.label}`,
-                  title: branch.cluster.fullLabel,
-                  meta: `${branch.cluster.tasks.length} task${branch.cluster.tasks.length === 1 ? '' : 's'} · ${branch.cluster.commits.length} commit${branch.cluster.commits.length === 1 ? '' : 's'}${branch.cluster.tags.length > 0 ? ` · ${branch.cluster.tags.join(', ')}` : ''}`,
-                  hint: 'Click to inspect day folio',
+                  accent: 'root',
+                  badge: '❖ Repo Genesis',
+                  title: rootCommit.subject,
+                  meta: `${formatDayLabels(isoDayKey(rootCommit.date)).full} · ${pulseStats.repoAgeLabel}`,
+                  hint: `${chronicle?.stats.commit_count ?? 0} lifetime commits · Click for Repo Folio`,
                 })}
               onmouseleave={clearTooltip}
-              onclick={() => selectStop({ kind: 'day', dateKey: branch.cluster.dateKey })}
+              onclick={() => selectStop({ kind: 'root' })}
               onkeydown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  selectStop({ kind: 'day', dateKey: branch.cluster.dateKey });
+                  selectStop({ kind: 'root' });
                 }
               }}
             >
+              <!-- Intertwining Horta taproot curls anchoring downward -->
+              <path
+                d="M {rp.x} {rp.y + 11} C {rp.x - 10} {rp.y + 24}, {rp.x - 24} {rp.y + 22}, {rp.x - 30} {rp.y + 38} M {rp.x} {rp.y + 11} C {rp.x + 10} {rp.y + 24}, {rp.x + 22} {rp.y + 22}, {rp.x + 28} {rp.y + 38} M {rp.x} {rp.y + 11} C {rp.x - 4} {rp.y + 26}, {rp.x + 4} {rp.y + 30}, {rp.x} {rp.y + 42}"
+                fill="none"
+                stroke="rgba(220, 162, 72, 0.58)"
+                stroke-width="1.35"
+                stroke-linecap="round"
+              />
+              <!-- Mucha overhead crescent halo -->
+              <path
+                d="M {rp.x - 15} {rp.y - 6} A 16 16 0 0 1 {rp.x + 15} {rp.y - 6}"
+                fill="none"
+                stroke={isRootSelected ? '#46d9ec' : 'rgba(246, 211, 136, 0.55)'}
+                stroke-width="1.15"
+                stroke-linecap="round"
+              />
+              {#if isRootSelected}
+                <circle
+                  class="orbit-ring"
+                  cx={rp.x}
+                  cy={rp.y}
+                  r="19"
+                  fill="none"
+                  stroke="#46d9ec"
+                  stroke-width="1.2"
+                  stroke-dasharray="4 3.5"
+                />
+              {/if}
               <circle
-                cx={branch.stemX}
-                cy={branch.stemY}
-                r={isSelectedDay ? 7 : 5}
-                fill="#07161c"
-                stroke={isSelectedDay ? '#46d9ec' : '#f6d388'}
-                stroke-width="1.8"
+                cx={rp.x}
+                cy={rp.y}
+                r={isRootSelected ? 16 : 13.5}
+                fill="rgba(220, 162, 72, 0.16)"
+              />
+              <polygon
+                points="{rp.x},{rp.y - 12} {rp.x + 12},{rp.y} {rp.x},{rp.y + 12} {rp.x - 12},{rp.y}"
+                fill="#14282c"
+                stroke={isRootSelected ? '#46d9ec' : '#f6d388'}
+                stroke-width="1.9"
+              />
+              <polygon
+                points="{rp.x},{rp.y - 6.5} {rp.x + 6.5},{rp.y} {rp.x},{rp.y + 6.5} {rp.x - 6.5},{rp.y}"
+                fill="rgba(150, 38, 48, 0.45)"
+                stroke="#f6d388"
+                stroke-width="0.9"
               />
               <circle
-                cx={branch.stemX}
-                cy={branch.stemY}
-                r="2.4"
-                fill={isSelectedDay ? '#46d9ec' : '#f6d388'}
+                cx={rp.x}
+                cy={rp.y}
+                r="2.8"
+                fill={isRootSelected ? '#46d9ec' : '#fff5d6'}
               />
               <text
-                x={branch.stemX}
-                y={branch.goUp ? branch.stemY + 22 : branch.stemY - 14}
+                x={rp.x}
+                y={rp.y - 22}
                 text-anchor="middle"
-                class="day-label"
-                class:active={isSelectedDay}
+                class="bookend-label"
+                class:active={isRootSelected}
               >
-                {branch.cluster.label} · {branch.cluster.tasks.length + branch.cluster.commits.length}
+                ROOT
+              </text>
+              <text x={rp.x} y={rp.y + 54} text-anchor="middle" class="day-label">
+                {formatDayLabels(isoDayKey(rootCommit.date)).short}
               </text>
             </g>
+          {/if}
 
-            <!-- Git Commit Emerald Leaf-Diamonds -->
-            {#if showCommits}
-              {#each branch.leaves as lf (lf.commit.hash)}
-                {@const dimmed = isFiltering && !commitMatchesFilter(lf.commit)}
-                {@const linkedHighlight = highlightedCommitHashes.has(lf.commit.hash)}
-                {@const linkedTasks = links.commitToTasks.get(lf.commit.hash) ?? []}
-                <g
-                  class="commit-leaf-node"
-                  class:is-dimmed={dimmed}
-                  class:is-linked-highlight={linkedHighlight}
-                  style="--bloom-delay: {lf.delayMs}ms"
-                  role="button"
-                  tabindex="0"
-                  aria-label="Git commit {lf.commit.short_hash}: {lf.commit.subject} ({branch.cluster.fullLabel})"
-                  onmouseenter={(e) => {
-                    hoveredTaskId = null;
-                    hoveredCommitHash = lf.commit.hash;
-                    const statParts: string[] = [];
-                    if (lf.commit.insertions) statParts.push(`+${lf.commit.insertions}`);
-                    if (lf.commit.deletions) statParts.push(`-${lf.commit.deletions}`);
-                    const statStr =
-                      statParts.length > 0
-                        ? ` · ${statParts.join(' ')} (${lf.commit.files_changed ?? 0}f)`
-                        : '';
-                    const linkStr =
-                      linkedTasks.length > 0
-                        ? ` · Linked: ${linkedTasks.map((t) => t.id).join(', ')}`
-                        : '';
-                    showTooltip(e, {
-                      accent: 'git',
-                      badge: `⎇ ${lf.commit.short_hash}${lf.commit.is_merge ? ' · merge' : ''}`,
-                      title: lf.commit.subject,
-                      meta: `${lf.commit.author} · ${formatCommitTime(lf.commit.date)}${statStr}`,
-                      hint: `Click to inspect diff${linkStr}`,
-                    });
-                  }}
-                  onmouseleave={clearTooltip}
-                  onclick={() => inspectCommit(lf.commit, branch.cluster.dateKey, false)}
-                  onkeydown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      inspectCommit(lf.commit, branch.cluster.dateKey, false);
-                    }
-                  }}
-                >
-                  {#if linkedHighlight}
-                    <circle
-                      cx={lf.cx}
-                      cy={lf.cy}
-                      r={lf.size + 6}
-                      fill="none"
-                      stroke="#46d9ec"
-                      stroke-width="1.6"
-                    />
-                  {/if}
-                  <polygon
-                    points="{lf.cx},{lf.cy - lf.size - 3} {lf.cx + lf.size + 2},{lf.cy} {lf.cx},{lf.cy + lf.size + 3} {lf.cx - lf.size - 2},{lf.cy}"
-                    fill="#2f9e7a"
-                    opacity="0.22"
+          <!-- Day Branches & Sculpted Botanical Nodes -->
+          {#each vineGeometry.branches as branch (branch.cluster.dateKey)}
+            {@const isSelectedDay =
+              selectedTarget?.kind === 'day' && selectedTarget.dateKey === branch.cluster.dateKey}
+            <g class="day-group" class:selected-day={isSelectedDay}>
+              <!-- Task tendrils (draw-in animation) -->
+              {#if showTasks}
+                {#each branch.blossoms as b (b.task.id)}
+                  {@const dimmed = isFiltering && !taskMatchesFilter(b.task)}
+                  <path
+                    class="tendril-stroke tendril-draw"
+                    class:is-dimmed={dimmed}
+                    style="--tendril-delay: {Math.max(0, b.delayMs - 90)}ms"
+                    d={b.stemPath}
+                    fill="none"
+                    stroke={isSelectedDay ? '#46d9ec' : 'rgba(246, 211, 136, 0.65)'}
+                    stroke-width={isSelectedDay ? '1.75' : '1.25'}
+                    pathLength="100"
                   />
+                {/each}
+              {/if}
+
+              <!-- Commit tendrils -->
+              {#if showCommits}
+                {#each branch.leaves as lf (lf.commit.hash)}
+                  {@const dimmed = isFiltering && !commitMatchesFilter(lf.commit)}
+                  <path
+                    class="tendril-stroke git-tendril"
+                    class:is-dimmed={dimmed}
+                    d={lf.stemPath}
+                    fill="none"
+                    stroke={isSelectedDay ? '#6be0b0' : 'rgba(107, 181, 148, 0.55)'}
+                    stroke-width={isSelectedDay ? '1.35' : '1.05'}
+                    stroke-dasharray="3 2.5"
+                  />
+                {/each}
+              {/if}
+
+              <!-- Gilded Release / Git Tag Ribbon Banner -->
+              {#if branch.cluster.tags.length > 0}
+                {@const ty = branch.goUp ? branch.stemY + 30 : branch.stemY - 40}
+                <g class="tag-milestone" aria-hidden="true">
                   <polygon
-                    points="{lf.cx},{lf.cy - lf.size} {lf.cx + lf.size * 0.78},{lf.cy} {lf.cx},{lf.cy + lf.size} {lf.cx - lf.size * 0.78},{lf.cy}"
-                    fill={expandedCommitHash === lf.commit.hash ? '#46d9ec' : '#2f9e7a'}
-                    fill-opacity="0.88"
-                    stroke="#a8f0cf"
-                    stroke-width="1.2"
+                    points="{branch.stemX - 32},{ty} {branch.stemX + 32},{ty} {branch.stemX + 27},{ty + 8} {branch.stemX + 32},{ty + 16} {branch.stemX - 32},{ty + 16} {branch.stemX - 27},{ty + 8}"
+                    fill="rgba(150, 38, 48, 0.36)"
+                    stroke="#f6d388"
+                    stroke-width="1"
                     stroke-linejoin="round"
                   />
-                  <circle cx={lf.cx} cy={lf.cy} r="1.9" fill="#e6fff4" opacity="0.92" />
+                  <circle cx={branch.stemX - 24} cy={ty + 8} r="1.2" fill="#f6d388" />
+                  <circle cx={branch.stemX + 24} cy={ty + 8} r="1.2" fill="#f6d388" />
+                  <text
+                    x={branch.stemX}
+                    y={ty + 11}
+                    text-anchor="middle"
+                    class="tag-milestone-text"
+                  >
+                    {branch.cluster.tags[0]}
+                  </text>
                 </g>
-              {/each}
-            {/if}
+              {/if}
 
-            <!-- Individual Task Jewel Blossoms -->
-            {#if showTasks}
-              {#each branch.blossoms as b (b.task.id)}
-                {@const dimmed = isFiltering && !taskMatchesFilter(b.task)}
-                {@const linkedHighlight = highlightedTaskIds.has(b.task.id)}
-                {@const linkedCommits = links.taskToCommits.get(b.task.id) ?? []}
-                <g
-                  class="blossom-node"
-                  class:is-dimmed={dimmed}
-                  class:is-linked-highlight={linkedHighlight}
-                  style="--bloom-delay: {b.delayMs}ms"
-                  role="button"
-                  tabindex="0"
-                  aria-label="{b.task.id}: {b.task.title} (landed {branch.cluster.fullLabel})"
-                  onmouseenter={(e) => {
-                    hoveredCommitHash = null;
-                    hoveredTaskId = b.task.id;
-                    const tagStr =
-                      b.task.tags && b.task.tags.length > 0
-                        ? ` · ${b.task.tags.map((t) => `#${t}`).join(' ')}`
-                        : '';
-                    const linkStr =
-                      linkedCommits.length > 0
-                        ? ` · ${linkedCommits.length} linked commit${linkedCommits.length === 1 ? '' : 's'}`
-                        : '';
-                    showTooltip(e, {
-                      accent: 'task',
-                      badge: `✦ ${b.task.id} · ${b.task.priority}`,
-                      title: b.task.title,
-                      meta: `${branch.cluster.fullLabel}${tagStr}`,
-                      hint: `Click blossom for full notes${linkStr}`,
-                    });
-                  }}
-                  onmouseleave={clearTooltip}
-                  onclick={() => {
+              <!-- Day Stem Medallion with Rotating Filigree Halo on Selection -->
+              <g
+                class="day-node"
+                role="button"
+                tabindex="0"
+                aria-label="Inspect {branch.cluster.fullLabel}: {branch.cluster.tasks.length} tasks, {branch.cluster.commits.length} commits"
+                onmouseenter={(e) =>
+                  showTooltip(e, {
+                    accent: 'day',
+                    badge: `❧ ${branch.cluster.label}`,
+                    title: branch.cluster.fullLabel,
+                    meta: `${branch.cluster.tasks.length} task${branch.cluster.tasks.length === 1 ? '' : 's'} · ${branch.cluster.commits.length} commit${branch.cluster.commits.length === 1 ? '' : 's'}${branch.cluster.tags.length > 0 ? ` · ${branch.cluster.tags.join(', ')}` : ''}`,
+                    hint: 'Click to inspect day folio',
+                  })}
+                onmouseleave={clearTooltip}
+                onclick={() => selectStop({ kind: 'day', dateKey: branch.cluster.dateKey })}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
                     selectStop({ kind: 'day', dateKey: branch.cluster.dateKey });
-                    onSelectTask(b.task);
-                  }}
-                  onkeydown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
+                  }
+                }}
+              >
+                {#if isSelectedDay}
+                  <circle
+                    class="orbit-ring day-select-halo"
+                    cx={branch.stemX}
+                    cy={branch.stemY}
+                    r="13"
+                    fill="none"
+                    stroke="#46d9ec"
+                    stroke-width="1.15"
+                    stroke-dasharray="3.5 3"
+                  />
+                {/if}
+                <circle
+                  cx={branch.stemX}
+                  cy={branch.stemY}
+                  r={isSelectedDay ? 7.5 : 5.2}
+                  fill="#07161c"
+                  stroke={isSelectedDay ? '#46d9ec' : '#f6d388'}
+                  stroke-width="1.8"
+                />
+                <circle
+                  cx={branch.stemX}
+                  cy={branch.stemY}
+                  r="2.4"
+                  fill={isSelectedDay ? '#46d9ec' : '#f6d388'}
+                />
+                <text
+                  x={branch.stemX}
+                  y={branch.goUp ? branch.stemY + 22 : branch.stemY - 14}
+                  text-anchor="middle"
+                  class="day-label"
+                  class:active={isSelectedDay}
+                >
+                  {branch.cluster.label} · {branch.cluster.tasks.length + branch.cluster.commits.length}
+                </text>
+              </g>
+
+              <!-- Sculpted Art Nouveau Botanical Emerald Commit Leaves -->
+              {#if showCommits}
+                {#each branch.leaves as lf (lf.commit.hash)}
+                  {@const dimmed = isFiltering && !commitMatchesFilter(lf.commit)}
+                  {@const linkedHighlight = highlightedCommitHashes.has(lf.commit.hash)}
+                  {@const linkedTasks = links.commitToTasks.get(lf.commit.hash) ?? []}
+                  <g
+                    class="commit-leaf-node"
+                    class:is-dimmed={dimmed}
+                    class:is-linked-highlight={linkedHighlight}
+                    style="--bloom-delay: {lf.delayMs}ms"
+                    role="button"
+                    tabindex="0"
+                    aria-label="Git commit {lf.commit.short_hash}: {lf.commit.subject} ({branch.cluster.fullLabel})"
+                    onmouseenter={(e) => {
+                      hoveredTaskId = null;
+                      hoveredCommitHash = lf.commit.hash;
+                      const statParts: string[] = [];
+                      if (lf.commit.insertions) statParts.push(`+${lf.commit.insertions}`);
+                      if (lf.commit.deletions) statParts.push(`-${lf.commit.deletions}`);
+                      const statStr =
+                        statParts.length > 0
+                          ? ` · ${statParts.join(' ')} (${lf.commit.files_changed ?? 0}f)`
+                          : '';
+                      const linkStr =
+                        linkedTasks.length > 0
+                          ? ` · Linked: ${linkedTasks.map((t) => t.id).join(', ')}`
+                          : '';
+                      showTooltip(e, {
+                        accent: 'git',
+                        badge: `⎇ ${lf.commit.short_hash}${lf.commit.is_merge ? ' · merge' : ''}`,
+                        title: lf.commit.subject,
+                        meta: `${lf.commit.author} · ${formatCommitTime(lf.commit.date)}${statStr}`,
+                        hint: `Click to inspect diff${linkStr}`,
+                      });
+                    }}
+                    onmouseleave={clearTooltip}
+                    onclick={() => inspectCommit(lf.commit, branch.cluster.dateKey, false)}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        inspectCommit(lf.commit, branch.cluster.dateKey, false);
+                      }
+                    }}
+                  >
+                    {#if linkedHighlight}
+                      <circle
+                        cx={lf.cx}
+                        cy={lf.cy}
+                        r={lf.size + 7}
+                        fill="none"
+                        stroke="#46d9ec"
+                        stroke-width="1.5"
+                      />
+                    {/if}
+                    <circle cx={lf.cx} cy={lf.cy} r={lf.size + 2} fill="#2f9e7a" opacity="0.18" />
+                    <path
+                      d={lf.leaf.leafPath}
+                      fill={expandedCommitHash === lf.commit.hash
+                        ? 'url(#hortaCeruleanGlass)'
+                        : 'url(#hortaEmeraldGlass)'}
+                      stroke="#a8f0cf"
+                      stroke-width="1.15"
+                      stroke-linejoin="round"
+                    />
+                    <path
+                      d={lf.leaf.veinPath}
+                      fill="none"
+                      stroke="rgba(246, 211, 136, 0.85)"
+                      stroke-width="0.85"
+                      stroke-linecap="round"
+                    />
+                    {#if lf.leaf.twinLeafPath}
+                      <path
+                        d={lf.leaf.twinLeafPath}
+                        fill={expandedCommitHash === lf.commit.hash
+                          ? 'url(#hortaCeruleanGlass)'
+                          : 'url(#hortaEmeraldGlass)'}
+                        stroke="#a8f0cf"
+                        stroke-width="1.1"
+                        stroke-linejoin="round"
+                      />
+                      {#if lf.leaf.twinVeinPath}
+                        <path
+                          d={lf.leaf.twinVeinPath}
+                          fill="none"
+                          stroke="rgba(246, 211, 136, 0.85)"
+                          stroke-width="0.8"
+                          stroke-linecap="round"
+                        />
+                      {/if}
+                    {/if}
+                  </g>
+                {/each}
+              {/if}
+
+              <!-- Sculpted Stained-Glass Rosette Task Blossoms -->
+              {#if showTasks}
+                {#each branch.blossoms as b (b.task.id)}
+                  {@const dimmed = isFiltering && !taskMatchesFilter(b.task)}
+                  {@const linkedHighlight = highlightedTaskIds.has(b.task.id)}
+                  {@const linkedCommits = links.taskToCommits.get(b.task.id) ?? []}
+                  <g
+                    class="blossom-node"
+                    class:is-dimmed={dimmed}
+                    class:is-linked-highlight={linkedHighlight}
+                    style="--bloom-delay: {b.delayMs}ms"
+                    role="button"
+                    tabindex="0"
+                    aria-label="{b.task.id}: {b.task.title} (landed {branch.cluster.fullLabel})"
+                    onmouseenter={(e) => {
+                      hoveredCommitHash = null;
+                      hoveredTaskId = b.task.id;
+                      const tagStr =
+                        b.task.tags && b.task.tags.length > 0
+                          ? ` · ${b.task.tags.map((t) => `#${t}`).join(' ')}`
+                          : '';
+                      const linkStr =
+                        linkedCommits.length > 0
+                          ? ` · ${linkedCommits.length} linked commit${linkedCommits.length === 1 ? '' : 's'}`
+                          : '';
+                      showTooltip(e, {
+                        accent: 'task',
+                        badge: `✦ ${b.task.id} · ${b.task.priority}`,
+                        title: b.task.title,
+                        meta: `${branch.cluster.fullLabel}${tagStr}`,
+                        hint: `Click blossom for full notes${linkStr}`,
+                      });
+                    }}
+                    onmouseleave={clearTooltip}
+                    onclick={() => {
                       selectStop({ kind: 'day', dateKey: branch.cluster.dateKey });
                       onSelectTask(b.task);
-                    }
-                  }}
-                >
-                  {#if linkedHighlight}
+                    }}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        selectStop({ kind: 'day', dateKey: branch.cluster.dateKey });
+                        onSelectTask(b.task);
+                      }
+                    }}
+                  >
+                    {#if linkedHighlight}
+                      <circle
+                        cx={b.cx}
+                        cy={b.cy}
+                        r={b.r + 8}
+                        fill="none"
+                        stroke="#6be0b0"
+                        stroke-width="1.5"
+                      />
+                    {/if}
+                    {#if b.rosette.starburstPath}
+                      <path
+                        d={b.rosette.starburstPath}
+                        fill="none"
+                        stroke="#f6d388"
+                        stroke-width="1.05"
+                        stroke-linecap="round"
+                        opacity="0.78"
+                      />
+                    {/if}
+                    <!-- Stained-glass aura -->
+                    <circle cx={b.cx} cy={b.cy} r={b.r + 4.5} fill={b.color} opacity="0.2" />
+                    <!-- Multi-petal stained-glass rosette -->
+                    <path
+                      d={b.rosette.outerPath}
+                      fill={b.color}
+                      fill-opacity="0.82"
+                      stroke="#f6d388"
+                      stroke-width="1.15"
+                      stroke-linejoin="round"
+                    />
+                    {#if b.rosette.innerPath}
+                      <path
+                        d={b.rosette.innerPath}
+                        fill="#fff7e2"
+                        fill-opacity="0.28"
+                        stroke="#f6d388"
+                        stroke-width="0.8"
+                        stroke-linejoin="round"
+                      />
+                    {/if}
+                    <!-- Luminous jewel stamen core -->
                     <circle
                       cx={b.cx}
                       cy={b.cy}
-                      r={b.r + 7}
-                      fill="none"
-                      stroke="#6be0b0"
-                      stroke-width="1.6"
+                      r={b.r * 0.3}
+                      fill="#fffdf7"
+                      stroke="#f6d388"
+                      stroke-width="0.8"
                     />
-                  {/if}
-                  <circle cx={b.cx} cy={b.cy} r={b.r + 4.5} fill={b.color} opacity="0.22" />
-                  <circle
-                    cx={b.cx}
-                    cy={b.cy}
-                    r={b.r}
-                    fill={b.color}
-                    fill-opacity="0.78"
-                    stroke="#f6d388"
-                    stroke-width="1.4"
-                  />
-                  <circle cx={b.cx} cy={b.cy} r={b.r * 0.34} fill="#fffdf7" opacity="0.92" />
-                </g>
-              {/each}
-            {/if}
-          </g>
-        {/each}
+                  </g>
+                {/each}
+              {/if}
+            </g>
+          {/each}
 
-        <!-- Far-Right Growing Tip ("Now") Node -->
-        {#if vineGeometry.presentPoint}
-          {@const pp = vineGeometry.presentPoint}
-          {@const isPresentSelected = selectedTarget?.kind === 'present'}
-          <g
-            class="bookend-node present-node"
-            class:is-selected={isPresentSelected}
-            role="button"
-            tabindex="0"
-            aria-label="Present working state on {chronicle?.stats.branch || 'workspace'}"
-            onmouseenter={(e) =>
-              showTooltip(e, {
-                accent: 'present',
-                badge: `◈ Now${chronicle?.stats.branch ? ` · ${chronicle.stats.branch}` : ''}`,
-                title: nextReadyTask
-                  ? `Next: ${nextReadyTask.id} — ${nextReadyTask.title}`
-                  : activeTasks.length > 0
-                    ? `${activeTasks.length} active task${activeTasks.length === 1 ? '' : 's'} in flight`
-                    : 'Current working tree',
-                meta: `${activeTasks.length} active · ${chronicle?.stats.dirty_count ?? 0} uncommitted change${(chronicle?.stats.dirty_count ?? 0) === 1 ? '' : 's'}`,
-                hint: 'Click to inspect live status',
-              })}
-            onmouseleave={clearTooltip}
-            onclick={() => selectStop({ kind: 'present' })}
-            onkeydown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                selectStop({ kind: 'present' });
-              }
-            }}
-          >
-            <circle
-              cx={pp.x}
-              cy={pp.y}
-              r={isPresentSelected ? 17 : 13}
-              fill="rgba(70, 217, 236, 0.16)"
-            />
-            <circle
-              cx={pp.x}
-              cy={pp.y}
-              r="9"
-              fill="#0a242c"
-              stroke={isPresentSelected ? '#f6d388' : '#46d9ec'}
-              stroke-width="2"
-            />
-            <circle cx={pp.x} cy={pp.y} r="3.4" fill="#46d9ec" />
-            <text
-              x={pp.x}
-              y={pp.y - 18}
-              text-anchor="middle"
-              class="bookend-label present-label"
-              class:active={isPresentSelected}
+          <!-- Gossamer Link Arcs connecting hovered tasks <-> auto-linked commits -->
+          {#if gossamerArcs.length > 0}
+            <g class="gossamer-layer" aria-hidden="true">
+              {#each gossamerArcs as arc (arc.id)}
+                <path
+                  class="gossamer-arc-glow"
+                  d={arc.d}
+                  fill="none"
+                  stroke="rgba(70, 217, 236, 0.28)"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                />
+                <path
+                  class="gossamer-arc"
+                  d={arc.d}
+                  fill="none"
+                  stroke="url(#hortaGossamerGrad)"
+                  stroke-width="1.75"
+                  stroke-dasharray="6 4"
+                  stroke-linecap="round"
+                />
+                <circle cx={arc.x1} cy={arc.y1} r="3" fill="#fffdf7" />
+                <circle cx={arc.x2} cy={arc.y2} r="3" fill="#fffdf7" />
+              {/each}
+            </g>
+          {/if}
+
+          <!-- Far-Right Growing Tip ("Now") Astrolabe Bud -->
+          {#if vineGeometry.presentPoint}
+            {@const pp = vineGeometry.presentPoint}
+            {@const isPresentSelected = selectedTarget?.kind === 'present'}
+            <g
+              class="bookend-node present-node"
+              class:is-selected={isPresentSelected}
+              role="button"
+              tabindex="0"
+              aria-label="Present working state on {chronicle?.stats.branch || 'workspace'}"
+              onmouseenter={(e) =>
+                showTooltip(e, {
+                  accent: 'present',
+                  badge: `◈ Now${chronicle?.stats.branch ? ` · ${chronicle.stats.branch}` : ''}`,
+                  title: nextReadyTask
+                    ? `Next: ${nextReadyTask.id} — ${nextReadyTask.title}`
+                    : activeTasks.length > 0
+                      ? `${activeTasks.length} active task${activeTasks.length === 1 ? '' : 's'} in flight`
+                      : 'Current working tree',
+                  meta: `${activeTasks.length} active · ${chronicle?.stats.dirty_count ?? 0} uncommitted change${(chronicle?.stats.dirty_count ?? 0) === 1 ? '' : 's'}`,
+                  hint: 'Click to inspect live status',
+                })}
+              onmouseleave={clearTooltip}
+              onclick={() => selectStop({ kind: 'present' })}
+              onkeydown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  selectStop({ kind: 'present' });
+                }
+              }}
             >
-              NOW
-            </text>
-            {#if chronicle?.stats.branch}
-              <text x={pp.x} y={pp.y + 24} text-anchor="middle" class="day-label">
-                {chronicle.stats.branch}
+              {#if hasLivePulse}
+                <circle
+                  class="now-pulse-ring"
+                  cx={pp.x}
+                  cy={pp.y}
+                  r="17"
+                  fill="none"
+                  stroke="rgba(70, 217, 236, 0.55)"
+                  stroke-width="1.4"
+                />
+              {/if}
+              <!-- Rotating dashed astrolabe orbit matching BottomCornerControls -->
+              <circle
+                class="orbit-ring now-orbit"
+                cx={pp.x}
+                cy={pp.y}
+                r="16.5"
+                fill="none"
+                stroke={isPresentSelected ? '#f6d388' : 'rgba(70, 217, 236, 0.62)'}
+                stroke-width="1.15"
+                stroke-dasharray="3.5 3.5"
+              />
+              <circle
+                cx={pp.x}
+                cy={pp.y}
+                r={isPresentSelected ? 13 : 11}
+                fill="rgba(70, 217, 236, 0.16)"
+              />
+              <!-- Unfurling 4-petal bud -->
+              <path
+                d="M {pp.x} {pp.y - 10} Q {pp.x + 5} {pp.y - 4}, {pp.x} {pp.y + 10} Q {pp.x - 5} {pp.y - 4}, {pp.x} {pp.y - 10} Z M {pp.x - 10} {pp.y} Q {pp.x - 4} {pp.y - 5}, {pp.x + 10} {pp.y} Q {pp.x - 4} {pp.y + 5}, {pp.x - 10} {pp.y} Z"
+                fill="url(#hortaCeruleanGlass)"
+                stroke={isPresentSelected ? '#fff2cc' : '#f6d388'}
+                stroke-width="1.1"
+              />
+              <circle cx={pp.x} cy={pp.y} r="3" fill="#fffdf7" />
+              <text
+                x={pp.x}
+                y={pp.y - 23}
+                text-anchor="middle"
+                class="bookend-label present-label"
+                class:active={isPresentSelected}
+              >
+                NOW
               </text>
-            {/if}
-          </g>
-        {/if}
-      </svg>
+              {#if chronicle?.stats.branch}
+                <text x={pp.x} y={pp.y + 28} text-anchor="middle" class="day-label">
+                  {chronicle.stats.branch}
+                </text>
+              {/if}
+            </g>
+          {/if}
+        </svg>
+      </div>
     </div>
 
-    <!-- Bottom Illuminated Folio (Fixed-height region; hover tooltip never shifts this!) -->
+    <!-- Bottom Illuminated Lectern Folio (Fixed-height region nestled between bottom corner medallions) -->
     <div class="folio-panel">
+      <!-- Subtle gilded Art Nouveau corner clasps -->
+      <span class="folio-clasp tl" aria-hidden="true"></span>
+      <span class="folio-clasp tr" aria-hidden="true"></span>
+      <span class="folio-clasp bl" aria-hidden="true"></span>
+      <span class="folio-clasp br" aria-hidden="true"></span>
+
+      {#key folioAnimKey}
       {#if selectedTarget?.kind === 'root' && rootCommit && chronicle}
         <!-- Repository Genesis & Conservatory Pulse Folio -->
         <div class="day-folio genesis-folio">
@@ -1543,6 +1868,7 @@
           </ul>
         </div>
       {/if}
+      {/key}
     </div>
   {/if}
 </section>
@@ -1658,16 +1984,21 @@
     width: 100%;
     padding: 5px 24px 5px 26px;
     border-radius: 999px;
-    border: 1px solid rgba(246, 211, 136, 0.3);
-    background: rgba(7, 22, 27, 0.78);
+    border: 1px solid rgba(246, 211, 136, 0.34);
+    background: rgba(7, 22, 27, 0.8);
+    box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
     color: var(--kf-ivory);
     font-family: var(--font-sans);
     font-size: 12px;
     outline: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
   }
 
   .search-input:focus {
     border-color: var(--kf-cerulean);
+    box-shadow:
+      inset 0 1px 4px rgba(0, 0, 0, 0.45),
+      0 0 10px rgba(70, 217, 236, 0.25);
   }
 
   .search-clear {
@@ -1710,36 +2041,63 @@
   }
 
   .toolbar-btn {
-    border: 1px solid rgba(246, 211, 136, 0.28);
-    background: rgba(8, 24, 30, 0.72);
+    border: 1px solid rgba(246, 211, 136, 0.3);
+    background: rgba(8, 24, 30, 0.76);
     color: var(--kf-ivory-soft);
     border-radius: 999px;
     padding: 4px 10px;
     font-family: var(--font-mono);
     font-size: 10.5px;
     cursor: pointer;
+    transition: border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
   }
 
   .toolbar-btn:hover,
   .toolbar-btn.is-active {
     border-color: var(--kf-cerulean);
     color: var(--kf-cerulean);
+    box-shadow: 0 0 8px rgba(70, 217, 236, 0.24);
   }
 
-  /* Vine Stage */
-  .vine-stage {
+  /* Conservatory Glasshouse Frame & Vine Stage */
+  .vine-stage-frame {
+    position: relative;
     flex: 1;
     min-height: 220px;
+    display: flex;
+    border-radius: 22px 22px 14px 14px;
+    border: 1.5px solid rgba(246, 211, 136, 0.5);
+    box-shadow:
+      inset 0 0 0 3px rgba(7, 20, 24, 0.48),
+      inset 0 0 0 4.5px rgba(246, 211, 136, 0.16),
+      inset 0 1px 22px rgba(70, 217, 236, 0.1);
+    overflow: hidden;
+  }
+
+  .stage-spandrel {
+    position: absolute;
+    width: 42px;
+    height: 42px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .stage-spandrel.tl { top: 4px; left: 4px; }
+  .stage-spandrel.tr { top: 4px; right: 4px; }
+  .stage-spandrel.bl { bottom: 4px; left: 4px; }
+  .stage-spandrel.br { bottom: 4px; right: 4px; }
+
+  .vine-stage {
+    flex: 1;
+    min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
-    border-radius: 22px 22px 14px 14px;
-    border: 1.5px solid rgba(246, 211, 136, 0.45);
     background:
-      radial-gradient(ellipse at 50% 45%, rgba(150, 38, 48, calc(var(--kf-opacity) * 0.22)), transparent 65%),
+      radial-gradient(ellipse at 50% 42%, rgba(150, 38, 48, calc(var(--kf-opacity) * 0.22)), transparent 65%),
       linear-gradient(
         180deg,
-        rgba(12, 34, 40, calc(var(--kf-opacity) * 0.82)) 0%,
-        rgba(6, 18, 22, calc(var(--kf-opacity) * 0.78)) 100%
+        rgba(12, 34, 40, calc(var(--kf-opacity) * 0.84)) 0%,
+        rgba(6, 18, 22, calc(var(--kf-opacity) * 0.8)) 100%
       );
     display: flex;
     align-items: center;
@@ -1755,13 +2113,55 @@
     stroke-dashoffset: 0;
   }
 
+  .vine-sap-shimmer {
+    opacity: 0;
+    stroke-dasharray: 56 944;
+    stroke-dashoffset: 1000;
+    pointer-events: none;
+  }
+
+  .tendril-draw {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 0;
+  }
+
+  .orbit-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .now-pulse-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .gossamer-layer {
+    pointer-events: none;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .main-vine-stroke {
       animation: hortaVineDraw 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
+    .vine-sap-shimmer {
+      opacity: 0.72;
+      animation: kfSapFlow 7.5s ease-in-out 900ms infinite;
+    }
+    .tendril-draw {
+      animation: hortaTendrilDraw 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--tendril-delay, 80ms) both;
+    }
     .blossom-node,
     .commit-leaf-node {
       animation: hortaBloom 380ms cubic-bezier(0.16, 1, 0.3, 1) var(--bloom-delay, 160ms) both;
+    }
+    .orbit-ring {
+      animation: kfOrbitSpin 26s linear infinite;
+    }
+    .now-pulse-ring {
+      animation: kfNowPulse 2.8s ease-in-out infinite;
+    }
+    .gossamer-arc {
+      animation: kfGossamerFlow 1.2s linear infinite;
     }
   }
 
@@ -1770,9 +2170,36 @@
     to { stroke-dashoffset: 0; }
   }
 
+  @keyframes kfSapFlow {
+    0% { stroke-dashoffset: 1000; opacity: 0; }
+    10% { opacity: 0.78; }
+    85% { opacity: 0.78; }
+    100% { stroke-dashoffset: -60; opacity: 0; }
+  }
+
+  @keyframes hortaTendrilDraw {
+    from { stroke-dashoffset: 100; opacity: 0; }
+    to { stroke-dashoffset: 0; opacity: 1; }
+  }
+
   @keyframes hortaBloom {
     from { opacity: 0; }
     to { opacity: 1; }
+  }
+
+  @keyframes kfOrbitSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes kfNowPulse {
+    0%, 100% { transform: scale(0.94); opacity: 0.52; }
+    50% { transform: scale(1.22); opacity: 0.1; }
+  }
+
+  @keyframes kfGossamerFlow {
+    from { stroke-dashoffset: 20; }
+    to { stroke-dashoffset: 0; }
   }
 
   .day-node,
@@ -1785,7 +2212,12 @@
 
   .blossom-node,
   .commit-leaf-node,
-  .bookend-node,
+  .bookend-node {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: opacity 150ms ease, filter 140ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   .tendril-stroke {
     transition: opacity 150ms ease, filter 140ms ease;
   }
@@ -1797,18 +2229,21 @@
   .blossom-node:hover,
   .blossom-node:focus-visible,
   .blossom-node.is-linked-highlight {
-    filter: brightness(1.32) drop-shadow(0 0 8px rgba(70, 217, 236, 0.75));
+    transform: scale(1.16);
+    filter: brightness(1.3) drop-shadow(0 0 9px rgba(70, 217, 236, 0.78));
   }
 
   .commit-leaf-node:hover,
   .commit-leaf-node:focus-visible,
   .commit-leaf-node.is-linked-highlight {
-    filter: brightness(1.32) drop-shadow(0 0 8px rgba(107, 224, 176, 0.8));
+    transform: scale(1.16);
+    filter: brightness(1.3) drop-shadow(0 0 9px rgba(107, 224, 176, 0.82));
   }
 
   .bookend-node:hover,
   .bookend-node:focus-visible {
-    filter: brightness(1.25) drop-shadow(0 0 8px rgba(246, 211, 136, 0.65));
+    transform: scale(1.08);
+    filter: brightness(1.24) drop-shadow(0 0 9px rgba(246, 211, 136, 0.68));
   }
 
   .month-label {
@@ -1856,20 +2291,44 @@
     font-weight: 600;
   }
 
-  /* Floating Zero-Layout-Shift Tooltip */
+  /* Floating Specimen-Card Tooltip Cartouche (Zero Layout Shift) */
   .vine-tooltip {
     position: fixed;
     z-index: 60;
     pointer-events: none;
     max-width: 300px;
-    padding: 8px 12px;
+    padding: 9px 13px;
     border-radius: 12px;
-    border: 1px solid rgba(246, 211, 136, 0.55);
-    background: rgba(7, 21, 26, 0.96);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(246, 211, 136, 0.62);
+    background:
+      linear-gradient(180deg, rgba(14, 38, 44, 0.97) 0%, rgba(6, 18, 22, 0.98) 100%);
+    box-shadow:
+      inset 0 0 0 2px rgba(7, 20, 24, 0.75),
+      inset 0 0 0 3px rgba(246, 211, 136, 0.2),
+      0 12px 28px rgba(0, 0, 0, 0.55);
     display: flex;
     flex-direction: column;
     gap: 3px;
+  }
+
+  .vine-tooltip::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 16px;
+    right: 16px;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--kf-ochre), transparent);
+    opacity: 0.85;
+  }
+
+  .vine-tooltip.accent-git::before {
+    background: linear-gradient(90deg, transparent, #82e6be, transparent);
+  }
+
+  .vine-tooltip.accent-present::before {
+    background: linear-gradient(90deg, transparent, var(--kf-cerulean), transparent);
   }
 
   .vine-tooltip.placement-top {
@@ -1878,6 +2337,25 @@
 
   .vine-tooltip.placement-bottom {
     transform: translate(-50%, 0);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .vine-tooltip.placement-top {
+      animation: kfTooltipInTop 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .vine-tooltip.placement-bottom {
+      animation: kfTooltipInBottom 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  }
+
+  @keyframes kfTooltipInTop {
+    from { opacity: 0; transform: translate(-50%, calc(-100% + 5px)) scale(0.96); }
+    to { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+  }
+
+  @keyframes kfTooltipInBottom {
+    from { opacity: 0; transform: translate(-50%, -5px) scale(0.96); }
+    to { opacity: 1; transform: translate(-50%, 0) scale(1); }
   }
 
   .vine-tooltip.accent-git {
@@ -1925,8 +2403,9 @@
     opacity: 0.9;
   }
 
-  /* Illuminated Bottom Folio — nestled cleanly between bottom-left & bottom-right corner medallions */
+  /* Illuminated Lectern Folio — nestled cleanly between bottom-left & bottom-right corner medallions */
   .folio-panel {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -1934,17 +2413,49 @@
     margin-inline: clamp(68px, 8vw, 88px);
   }
 
+  .folio-clasp {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+    z-index: 3;
+    border-color: rgba(246, 211, 136, 0.78);
+    border-style: solid;
+    border-width: 0;
+  }
+
+  .folio-clasp.tl { top: 4px; left: 4px; border-top-width: 1.5px; border-left-width: 1.5px; border-top-left-radius: 11px; }
+  .folio-clasp.tr { top: 4px; right: 4px; border-top-width: 1.5px; border-right-width: 1.5px; border-top-right-radius: 11px; }
+  .folio-clasp.bl { bottom: 4px; left: 4px; border-bottom-width: 1.5px; border-left-width: 1.5px; border-bottom-left-radius: 11px; }
+  .folio-clasp.br { bottom: 4px; right: 4px; border-bottom-width: 1.5px; border-right-width: 1.5px; border-bottom-right-radius: 11px; }
+
   .day-folio {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding: 12px 16px;
     border-radius: 16px;
-    border: 1px solid rgba(246, 211, 136, 0.44);
-    background: rgba(9, 24, 29, calc(var(--kf-opacity) * 0.86 + 0.1));
+    border: 1px solid rgba(246, 211, 136, 0.5);
+    background:
+      linear-gradient(180deg, rgba(15, 38, 44, calc(var(--kf-opacity) * 0.88 + 0.1)) 0%, rgba(7, 20, 25, calc(var(--kf-opacity) * 0.9 + 0.08)) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 240, 194, 0.24),
+      inset 0 0 18px rgba(70, 217, 236, 0.06);
     min-height: 0;
     overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .day-folio {
+      animation: kfFolioIn 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  }
+
+  @keyframes kfFolioIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
   }
 
   .folio-header {
@@ -2349,15 +2860,20 @@
 
   .lang-bar {
     display: flex;
-    height: 6px;
+    height: 7px;
     border-radius: 999px;
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.08);
-    gap: 1px;
+    border: 1px solid rgba(246, 211, 136, 0.35);
+    background: rgba(7, 20, 24, 0.65);
   }
 
   .lang-seg {
     height: 100%;
+    border-right: 1px solid rgba(7, 20, 24, 0.78);
+  }
+
+  .lang-seg:last-child {
+    border-right: none;
   }
 
   .lang-legend {
