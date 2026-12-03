@@ -15,7 +15,6 @@ const SURFACE_SELECTOR = [
   '.project-card',
   '.medallion',
   '.home-banner',
-  '.still-waters-empty',
   '.aviary-arch',
   '.day-folio',
   '.kf-tab',

@@ -290,20 +290,30 @@
       <!-- Perched Logo Kingfisher gazing serenely at the still water -->
       <g transform="translate(164, 56) scale(1.12) rotate(10 64 64)">
         <path d="M56 85 L54 91 M60 86 L61 92" stroke="#f6d388" stroke-width="2" stroke-linecap="round" />
-        <path d="M42 74 L23 92 C29 93, 36 91, 42 87 L52 78 Z" fill="url(#sw-tealDeep)" stroke="#f6d388" stroke-width="1.5" stroke-linejoin="round" />
-        <path d="M58 47 C68 49, 76 56, 76 67 C76 79, 64 88, 49 87 C42 86, 38 82, 40 75 C45 67, 51 56, 58 47 Z" fill="url(#sw-copper)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
-        <path d="M64.5 55 C71 60, 71 71.5, 61.5 80 C66.5 72, 66.5 62, 60.5 56 Z" fill="#ffe6b0" opacity="0.42" />
-        <path d="M57 52 C43 56, 30 65, 19 79 C30 80, 43 76, 55 68 C60 64, 61 57, 57 52 Z" fill="url(#sw-tealDeep)" stroke="#f6d388" stroke-width="1.5" stroke-linejoin="round" />
-        <path d="M62 46 C49 44, 34 49, 19 64 C30 65, 43 62, 54 57 C59 54, 62 50, 62 46 Z" fill="url(#sw-tealMid)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
-        <path d="M61 45 C50 41, 38 43, 27 52.5 C37 52, 47 51, 56 49 Z" fill="url(#sw-cerulean)" stroke="#f6d388" stroke-width="1.3" stroke-linejoin="round" />
-        <path d="M77 37 L110 42.5 L77 43 Z" fill="#223e4a" stroke="#f6d388" stroke-width="1.4" stroke-linejoin="round" />
-        <path d="M77 43 L109.5 42.5 L76 46.8 Z" fill="#0d2129" stroke="#f6d388" stroke-width="1.3" stroke-linejoin="round" />
-        <path d="M42 43.5 C48 31.5, 60 26.5, 71.5 30.5 C77.5 32.5, 80.5 36.5, 79.5 43 C75.5 48, 66.5 51, 57 50 C50 49, 45 47, 42 43.5 Z" fill="url(#sw-cerulean)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
-        <path d="M52 33.5 C59 29.5, 67.5 29.5, 73.5 33.5" fill="none" stroke="#d6feff" stroke-width="1.3" stroke-linecap="round" opacity="0.78" />
-        <path d="M59 43 C62.5 41.2, 66.5 42, 67 44.5 C64 45.5, 60 45, 59 43 Z" fill="#e86f38" />
-        <path d="M58.5 46 C63.5 43.5, 69.5 43.5, 75.5 45 C72.5 50, 65.5 53, 58.5 51.5 C55.5 50.5, 56 48, 58.5 46 Z" fill="#f8f1e2" stroke="#dca248" stroke-width="0.95" />
-        <circle cx="71" cy="38.4" r="3.1" fill="#061216" stroke="#f6d388" stroke-width="1" />
-        <circle cx="72" cy="37.5" r="1.1" fill="#fffdf7" />
+        <g class="sw-bird-body">
+          <path class="sw-bird-tail" d="M42 74 L23 92 C29 93, 36 91, 42 87 L52 78 Z" fill="url(#sw-tealDeep)" stroke="#f6d388" stroke-width="1.5" stroke-linejoin="round" />
+          <path d="M58 47 C68 49, 76 56, 76 67 C76 79, 64 88, 49 87 C42 86, 38 82, 40 75 C45 67, 51 56, 58 47 Z" fill="url(#sw-copper)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M64.5 55 C71 60, 71 71.5, 61.5 80 C66.5 72, 66.5 62, 60.5 56 Z" fill="#ffe6b0" opacity="0.42" />
+          <g class="sw-bird-wing-outer">
+            <path d="M57 52 C43 56, 30 65, 19 79 C30 80, 43 76, 55 68 C60 64, 61 57, 57 52 Z" fill="url(#sw-tealDeep)" stroke="#f6d388" stroke-width="1.5" stroke-linejoin="round" />
+          </g>
+          <g class="sw-bird-wing-mid">
+            <path d="M62 46 C49 44, 34 49, 19 64 C30 65, 43 62, 54 57 C59 54, 62 50, 62 46 Z" fill="url(#sw-tealMid)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
+          </g>
+          <g class="sw-bird-wing-covert">
+            <path d="M61 45 C50 41, 38 43, 27 52.5 C37 52, 47 51, 56 49 Z" fill="url(#sw-cerulean)" stroke="#f6d388" stroke-width="1.3" stroke-linejoin="round" />
+          </g>
+          <g class="sw-bird-head">
+            <path d="M77 37 L110 42.5 L77 43 Z" fill="#223e4a" stroke="#f6d388" stroke-width="1.4" stroke-linejoin="round" />
+            <path d="M77 43 L109.5 42.5 L76 46.8 Z" fill="#0d2129" stroke="#f6d388" stroke-width="1.3" stroke-linejoin="round" />
+            <path d="M42 43.5 C48 31.5, 60 26.5, 71.5 30.5 C77.5 32.5, 80.5 36.5, 79.5 43 C75.5 48, 66.5 51, 57 50 C50 49, 45 47, 42 43.5 Z" fill="url(#sw-cerulean)" stroke="#f6d388" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="M52 33.5 C59 29.5, 67.5 29.5, 73.5 33.5" fill="none" stroke="#d6feff" stroke-width="1.3" stroke-linecap="round" opacity="0.78" />
+            <path d="M59 43 C62.5 41.2, 66.5 42, 67 44.5 C64 45.5, 60 45, 59 43 Z" fill="#e86f38" />
+            <path d="M58.5 46 C63.5 43.5, 69.5 43.5, 75.5 45 C72.5 50, 65.5 53, 58.5 51.5 C55.5 50.5, 56 48, 58.5 46 Z" fill="#f8f1e2" stroke="#dca248" stroke-width="0.95" />
+            <circle cx="71" cy="38.4" r="3.1" fill="#061216" stroke="#f6d388" stroke-width="1" />
+            <circle cx="72" cy="37.5" r="1.1" fill="#fffdf7" />
+          </g>
+        </g>
       </g>
     </g>
 
@@ -391,6 +401,14 @@
   .anim-sparkle { opacity: 0.78; }
   .anim-firefly { opacity: 0.72; }
 
+  /* Perched Kingfisher attention pivot origins (in local 0..128 bird coordinates) */
+  .sw-bird-body { transform-origin: 58px 86px; }
+  .sw-bird-wing-covert { transform-origin: 60px 46px; }
+  .sw-bird-wing-mid { transform-origin: 60px 48px; }
+  .sw-bird-wing-outer { transform-origin: 58px 52px; }
+  .sw-bird-tail { transform-origin: 48px 76px; }
+  .sw-bird-head { transform-origin: 64px 44px; }
+
   /* Opt in to compositor-friendly motion (transform + opacity only) */
   @media (prefers-reduced-motion: no-preference) {
     .anim-float {
@@ -474,6 +492,40 @@
       transform-box: fill-box;
       transform-origin: center;
     }
+
+    /* Window focus / Raycast summon: perched Kingfisher perks up with a buoyant wing-rustle */
+    :global(.kf-shell.kf-breathing:not(.reduce-motion)) .sw-bird-body {
+      animation: swBirdAttentionBody 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    :global(.kf-shell.kf-breathing:not(.reduce-motion)) .sw-bird-wing-covert {
+      animation: swBirdAttentionWingCovert 600ms cubic-bezier(0.22, 1, 0.36, 1) 0ms both;
+    }
+
+    :global(.kf-shell.kf-breathing:not(.reduce-motion)) .sw-bird-wing-mid {
+      animation: swBirdAttentionWingMid 600ms cubic-bezier(0.22, 1, 0.36, 1) 22ms both;
+    }
+
+    :global(.kf-shell.kf-breathing:not(.reduce-motion)) .sw-bird-wing-outer {
+      animation: swBirdAttentionWingOuter 600ms cubic-bezier(0.22, 1, 0.36, 1) 44ms both;
+    }
+
+    :global(.kf-shell.kf-breathing:not(.reduce-motion)) .sw-bird-head {
+      animation: swBirdAttentionHead 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    :global(.kf-shell.kf-breathing:not(.reduce-motion)) .sw-bird-tail {
+      animation: swBirdAttentionTail 600ms cubic-bezier(0.22, 1, 0.36, 1) 18ms both;
+    }
+
+    :global(.kf-shell.kf-breathing-raycast:not(.reduce-motion)) .sw-bird-body,
+    :global(.kf-shell.kf-breathing-raycast:not(.reduce-motion)) .sw-bird-wing-covert,
+    :global(.kf-shell.kf-breathing-raycast:not(.reduce-motion)) .sw-bird-wing-mid,
+    :global(.kf-shell.kf-breathing-raycast:not(.reduce-motion)) .sw-bird-wing-outer,
+    :global(.kf-shell.kf-breathing-raycast:not(.reduce-motion)) .sw-bird-head,
+    :global(.kf-shell.kf-breathing-raycast:not(.reduce-motion)) .sw-bird-tail {
+      animation-duration: 660ms;
+    }
   }
 
   @keyframes swFloatGentle {
@@ -546,5 +598,49 @@
     0% { transform: scale(0.2) rotate(0deg); opacity: 1; }
     50% { transform: scale(1.25) rotate(45deg); opacity: 0.95; }
     100% { transform: scale(0.1) rotate(90deg); opacity: 0; }
+  }
+
+  @keyframes swBirdAttentionBody {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    26% { transform: translate(0, -2.4px) rotate(-2.5deg); }
+    54% { transform: translate(0, 0.8px) rotate(0.8deg); }
+    76% { transform: translate(0, -1px) rotate(-0.8deg); }
+  }
+
+  @keyframes swBirdAttentionWingCovert {
+    0%, 100% { transform: rotate(0deg); }
+    24% { transform: rotate(-14deg); }
+    48% { transform: rotate(6deg); }
+    70% { transform: rotate(-9deg); }
+    88% { transform: rotate(2deg); }
+  }
+
+  @keyframes swBirdAttentionWingMid {
+    0%, 100% { transform: rotate(0deg); }
+    24% { transform: rotate(-18deg); }
+    48% { transform: rotate(8deg); }
+    70% { transform: rotate(-12deg); }
+    88% { transform: rotate(3deg); }
+  }
+
+  @keyframes swBirdAttentionWingOuter {
+    0%, 100% { transform: rotate(0deg); }
+    24% { transform: rotate(-22deg); }
+    48% { transform: rotate(10deg); }
+    70% { transform: rotate(-14deg); }
+    88% { transform: rotate(4deg); }
+  }
+
+  @keyframes swBirdAttentionHead {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    28% { transform: translate(0.5px, -0.8px) rotate(-6deg); }
+    62% { transform: translate(0, 0.3px) rotate(1.5deg); }
+  }
+
+  @keyframes swBirdAttentionTail {
+    0%, 100% { transform: rotate(0deg); }
+    28% { transform: rotate(9deg); }
+    56% { transform: rotate(-3.5deg); }
+    78% { transform: rotate(4deg); }
   }
 </style>
