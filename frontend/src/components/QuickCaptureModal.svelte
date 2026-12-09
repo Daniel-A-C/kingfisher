@@ -929,14 +929,12 @@
 
   .capture-cosmos {
     position: relative;
-    width: 100%;
-    max-width: 840px;
+    width: min(840px, 100%, calc(90vh * 840 / 600));
     aspect-ratio: 840 / 600;
     max-height: 90vh;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 56px 110px 84px;
   }
 
   .nympheas-halo-svg {
@@ -1105,23 +1103,33 @@
     z-index: 22;
   }
 
-  /* Center Pond-Mirror Writing Aperture */
+  /* Center Pond-Mirror Writing Aperture — aligned with inner mirror ellipse (cx=420, cy=274, rx=186, ry=176 in 840x600) */
   .pond-writing-aperture {
-    position: relative;
+    position: absolute;
+    left: 50%;
+    top: 45.667%;
+    transform: translate(-50%, -50%);
     z-index: 10;
-    width: 100%;
-    max-width: 318px;
-    margin-top: -24px;
+    width: 44.286%;
+    height: 58.667%;
+    border-radius: 50%;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     align-items: center;
+    mask-image: radial-gradient(
+      ellipse 50% 50% at 50% 50%,
+      #000 78%,
+      rgba(0, 0, 0, 0.72) 88%,
+      transparent 100%
+    );
   }
 
   .pond-textarea {
     width: 100%;
-    min-height: 156px;
-    max-height: 240px;
-    padding: 12px 8px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 27% 13% 22%;
     background: transparent;
     border: none;
     outline: none;
@@ -1134,6 +1142,11 @@
     text-align: center;
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
     overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .pond-textarea::-webkit-scrollbar {
+    display: none;
   }
 
   .pond-textarea::placeholder {
@@ -1284,8 +1297,10 @@
       transform: none;
     }
     .pond-writing-aperture {
-      margin-top: 0;
-      max-width: 90%;
+      position: static;
+      transform: none;
+      width: min(340px, 90%);
+      height: 320px;
     }
   }
 </style>
