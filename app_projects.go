@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"regexp"
+	"strings"
 
 	"github.com/Daniel-A-C/kingfisher/internal/board"
 	"github.com/Daniel-A-C/kingfisher/internal/projectinfo"
 	"github.com/Daniel-A-C/kingfisher/internal/registry"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+var artIDPattern = regexp.MustCompile(`^[a-z0-9-]{1,48}$`)
 
 // ScanProjects rescans configured scan directories and returns the refreshed AppState.
 func (a *App) ScanProjects() AppState {
@@ -200,6 +204,36 @@ func (a *App) InitProject(projectDir, name, prefix string, useGitignore bool) (A
 		return AppState{}, err
 	}
 	return a.OpenProjectTab(abs)
+}
+
+// SetProjectArt updates the Still Waters artwork identifier in a project's .kingfisher.yaml.
+// An empty artID clears the explicit selection so Kingfisher auto-matches the project's artwork.
+func (a *App) SetProjectArt(projectPath, artID string) (*board.Board, error) {
+	abs := normalizePath(projectPath)
+	cleanID := strings.TrimSpace(strings.ToLower(artID))
+	if cleanID != "" && !artIDPattern.MatchString(cleanID) {
+		return nil, fmt.Errorf("invalid art id %q", artID)
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	b, ok := a.boards[abs]
+	if !ok {
+		loaded, _, err := board.Load(abs)
+		if err != nil {
+			return nil, err
+		}
+		b = loaded
+	}
+
+	prevArt := b.Project.Art
+	b.Project.Art = cleanID
+	if err := a.saveBoardLocked(abs, b); err != nil {
+		b.Project.Art = prevArt
+		return nil, err
+	}
+	return b.Clone(), nil
 }
 
 func (a *App) saveBoardLocked(projectPath string, b *board.Board) error {

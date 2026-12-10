@@ -4,6 +4,7 @@
   import { normalizePriority } from '../lib/motion';
   import type { Board, Note, Task } from '../lib/types';
   import StillWatersArt from './StillWatersArt.svelte';
+  import StillWatersArtPicker from './StillWatersArtPicker.svelte';
 
   interface Props {
     board: Board;
@@ -17,6 +18,7 @@
     onUpdateNote: (noteID: string, text: string) => Promise<void>;
     onDeleteNote: (noteID: string) => Promise<void>;
     onPromoteNote: (note: Note) => Promise<void>;
+    onSelectArt: (artID: string) => Promise<void>;
   }
 
   let {
@@ -31,6 +33,7 @@
     onUpdateNote,
     onDeleteNote,
     onPromoteNote,
+    onSelectArt,
   }: Props = $props();
 
   let landingIDs = $state<Record<string, boolean>>({});
@@ -136,7 +139,7 @@
       <div class="still-waters-stage">
         <div class="still-waters-empty">
           <div class="still-waters-art-breakout">
-            <StillWatersArt />
+            <StillWatersArt artId={board.project.art} projectName={board.project.name} />
           </div>
           <h2 class="empty-title">Still Waters</h2>
           <p class="empty-copy">
@@ -154,6 +157,14 @@
                 ❧ Enter Conservatory Chronicle ({doneCount}) <span class="kf-kbd">⌘L</span>
               </button>
             {/if}
+          </div>
+          <div class="still-waters-picker-row">
+            <StillWatersArtPicker
+              compact
+              value={board.project.art ?? ''}
+              projectName={board.project.name}
+              onChange={onSelectArt}
+            />
           </div>
         </div>
       </div>
@@ -793,6 +804,15 @@
     justify-content: center;
     gap: 10px;
     margin-top: 6px;
+  }
+
+  .still-waters-picker-row {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    padding-top: 10px;
+    margin-top: 4px;
+    border-top: 1px solid rgba(246, 211, 136, 0.22);
   }
 
   /* General & Long-Term Project Notes Section */

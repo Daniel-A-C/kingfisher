@@ -13,17 +13,32 @@
     resolveKeybindings,
     type ShortcutAction,
   } from '../lib/keybindings';
+  import StillWatersArt from './StillWatersArt.svelte';
+  import StillWatersArtPicker from './StillWatersArtPicker.svelte';
 
   interface Props {
     open: boolean;
     preferences: Preferences;
+    activeProjectName?: string;
+    activeProjectArt?: string;
     onClose: () => void;
     onLivePreview: (partial: Partial<Preferences>) => void;
     onSave: (prefs: Preferences) => Promise<void>;
+    onSelectProjectArt?: (artID: string) => Promise<void>;
     onRecordingChange?: (recording: boolean) => void;
   }
 
-  let { open, preferences, onClose, onLivePreview, onSave, onRecordingChange }: Props = $props();
+  let {
+    open,
+    preferences,
+    activeProjectName = '',
+    activeProjectArt = '',
+    onClose,
+    onLivePreview,
+    onSave,
+    onSelectProjectArt,
+    onRecordingChange,
+  }: Props = $props();
 
   let dialogEl: HTMLDialogElement | undefined = $state();
   let aiStatus = $state<AIStatus | null>(null);
@@ -772,6 +787,47 @@
             </label>
           </div>
         </section>
+
+        {#if activeProjectName && onSelectProjectArt}
+          <!-- Section 1b: Still Waters Project Artwork -->
+          <section class="settings-section">
+            <div class="section-header-row">
+              <h2 class="section-heading">
+                <svg class="section-emblem" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M5 19 L5 11 C5 6.5, 8.5 4, 12 4 C15.5 4, 19 6.5, 19 11 L19 19 Z" fill="rgba(12, 46, 54, 0.9)" stroke="#f6d388" stroke-width="1.3" />
+                  <circle cx="12" cy="10" r="2.6" fill="#46d9ec" stroke="#fff4d1" stroke-width="0.9" />
+                  <path d="M5 16 L19 16" stroke="#f6d388" stroke-width="1" opacity="0.7" />
+                </svg>
+                <span>Still Waters Artwork</span>
+              </h2>
+              <span class="status-badge online">
+                <span class="status-dot" aria-hidden="true"></span>
+                {activeProjectName}
+              </span>
+            </div>
+
+            <div class="settings-art-row">
+              <div class="settings-art-preview">
+                <StillWatersArt
+                  artId={activeProjectArt}
+                  projectName={activeProjectName}
+                  interactive={false}
+                />
+              </div>
+              <div class="settings-art-controls">
+                <StillWatersArtPicker
+                  value={activeProjectArt}
+                  projectName={activeProjectName}
+                  onChange={onSelectProjectArt}
+                />
+                <p class="opacity-help">
+                  Saved to <code>.kingfisher.yaml</code> for <strong>{activeProjectName}</strong>. Choose
+                  <strong>Auto</strong> to match this project's emblem automatically, or pick any custom or generic triptych.
+                </p>
+              </div>
+            </div>
+          </section>
+        {/if}
 
         <!-- Section 2: Local AI Capture -->
         <section class="settings-section">
@@ -1617,6 +1673,36 @@
 
   .clasp-label {
     font-family: var(--font-display);
+  }
+
+  .settings-art-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .settings-art-preview {
+    width: 176px;
+    flex-shrink: 0;
+  }
+
+  .settings-art-controls {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  @media (max-width: 620px) {
+    .settings-art-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .settings-art-preview {
+      width: min(220px, 100%);
+      margin: 0 auto;
+    }
   }
 
   /* Responsive fallback for narrow viewports */

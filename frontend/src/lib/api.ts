@@ -35,6 +35,7 @@ declare global {
             prefix: string,
             useGitignore: boolean
           ): Promise<AppState>;
+          SetProjectArt(projectPath: string, artID: string): Promise<Board>;
           CaptureContext(
             rawContext: string,
             activeProjectPath: string,
@@ -98,6 +99,8 @@ export const api = {
   pickFolder: () => backend().PickFolder(),
   initProject: (dir: string, name: string, prefix: string, useGitignore: boolean) =>
     backend().InitProject(dir, name, prefix, useGitignore),
+  setProjectArt: (projectPath: string, artID: string) =>
+    backend().SetProjectArt(projectPath, artID),
   captureContext: (rawContext: string, activeProjectPath: string, defaultStatus: string) =>
     backend().CaptureContext(rawContext, activeProjectPath, defaultStatus),
   captureNote: (rawContext: string, activeProjectPath: string) =>

@@ -31,9 +31,10 @@ type Note struct {
 
 // ProjectMeta holds project-level metadata and ticket ID sequencing.
 type ProjectMeta struct {
-	Name   string `yaml:"name"    json:"name"`
-	Prefix string `yaml:"prefix"  json:"prefix"`
-	NextID int    `yaml:"next_id" json:"next_id"`
+	Name   string `yaml:"name"          json:"name"`
+	Prefix string `yaml:"prefix"        json:"prefix"`
+	NextID int    `yaml:"next_id"       json:"next_id"`
+	Art    string `yaml:"art,omitempty" json:"art,omitempty"`
 }
 
 // Column represents a Kanban column on the board.

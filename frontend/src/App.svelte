@@ -604,6 +604,20 @@
     }
   }
 
+  async function handleSelectProjectArt(artID: string) {
+    const targetPath = appState.active_tab;
+    if (!targetPath) return;
+    try {
+      const updated = await api.setProjectArt(targetPath, artID);
+      appState = {
+        ...appState,
+        boards: { ...appState.boards, [targetPath]: updated },
+      };
+    } catch (err) {
+      showToast(`Could not save Still Waters artwork: ${err}`);
+    }
+  }
+
   async function handleCaptureTask(rawContext: string, defaultStatus: string) {
     try {
       const res = await api.captureContext(rawContext, appState.active_tab, defaultStatus);
@@ -966,6 +980,7 @@
         onUpdateNote={handleUpdateNote}
         onDeleteNote={handleDeleteNote}
         onPromoteNote={handlePromoteNote}
+        onSelectArt={handleSelectProjectArt}
       />
     {:else}
       <section class="empty-aviary">
@@ -1076,9 +1091,12 @@
   <SettingsModal
     open={settingsOpen}
     preferences={appState.preferences}
+    activeProjectName={activeBoard?.project.name ?? ''}
+    activeProjectArt={activeBoard?.project.art ?? ''}
     onClose={() => (settingsOpen = false)}
     onLivePreview={handleLivePreviewPrefs}
     onSave={handleSavePreferences}
+    onSelectProjectArt={handleSelectProjectArt}
     onRecordingChange={(recording) => (settingsRecording = recording)}
   />
 </main>

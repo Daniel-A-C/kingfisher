@@ -2,6 +2,7 @@ export interface ProjectMeta {
   name: string;
   prefix: string;
   next_id: number;
+  art?: string;
 }
 
 export interface Column {

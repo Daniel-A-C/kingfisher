@@ -180,3 +180,44 @@ func TestAppConcurrentReadsAndWritesRace(t *testing.T) {
 
 	wg.Wait()
 }
+
+func TestAppSetProjectArt(t *testing.T) {
+	app, _ := newTestApp(t)
+	projDir := t.TempDir()
+
+	if _, err := app.InitProject(projDir, "Corvidae", "CRV", false); err != nil {
+		t.Fatalf("InitProject failed: %v", err)
+	}
+
+	// Invalid art ID should be rejected without mutating board
+	if _, err := app.SetProjectArt(projDir, "bad id!!"); err == nil {
+		t.Fatalf("expected error for invalid art ID")
+	}
+
+	// Set valid art ID
+	updated, err := app.SetProjectArt(projDir, "corvidae")
+	if err != nil {
+		t.Fatalf("SetProjectArt failed: %v", err)
+	}
+	if updated.Project.Art != "corvidae" {
+		t.Fatalf("expected art %q, got %q", "corvidae", updated.Project.Art)
+	}
+
+	// Verify persisted to disk
+	loaded, _, err := board.Load(projDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Project.Art != "corvidae" {
+		t.Fatalf("expected persisted art %q, got %q", "corvidae", loaded.Project.Art)
+	}
+
+	// Clear back to auto
+	cleared, err := app.SetProjectArt(projDir, "")
+	if err != nil {
+		t.Fatalf("SetProjectArt clear failed: %v", err)
+	}
+	if cleared.Project.Art != "" {
+		t.Fatalf("expected empty art after clear, got %q", cleared.Project.Art)
+	}
+}

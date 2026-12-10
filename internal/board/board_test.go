@@ -242,3 +242,39 @@ func TestValidationCloneAndMoveReordering(t *testing.T) {
 		t.Fatalf("expected error when board has no columns")
 	}
 }
+
+func TestProjectArtRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	b, _, err := InitProject(dir, "Owl", "OWL", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Project.Art != "" {
+		t.Fatalf("expected empty initial art, got %q", b.Project.Art)
+	}
+
+	b.Project.Art = "luna-moth"
+	if _, err := SaveAtomic(dir, b); err != nil {
+		t.Fatal(err)
+	}
+	loaded, _, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Project.Art != "luna-moth" {
+		t.Fatalf("expected art %q after round-trip, got %q", "luna-moth", loaded.Project.Art)
+	}
+
+	// Clearing art omits it cleanly
+	loaded.Project.Art = ""
+	if _, err := SaveAtomic(dir, loaded); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, _, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.Project.Art != "" {
+		t.Fatalf("expected empty art after clear, got %q", reloaded.Project.Art)
+	}
+}
