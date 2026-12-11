@@ -52,48 +52,115 @@
       <stop offset="0%" stop-color="#2b2152" />
       <stop offset="100%" stop-color="#0c0a1b" />
     </linearGradient>
+    <linearGradient id="sw-{uid}-petal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5e6ff" />
+      <stop offset="48%" stop-color="#c4b5fd" />
+      <stop offset="100%" stop-color="#6d28d9" />
+    </linearGradient>
   {/snippet}
 
   {#snippet leftLancet()}
+    <!-- Leaded lancet mullions -->
     <g stroke="#e5ae52" stroke-width="0.9" opacity="0.32">
-      <path d="M18 118 L96 118 M18 186 L96 186 M57 52 L57 258" />
+      <path d="M18 104 L96 104 M18 186 L96 186 M57 52 L57 258" />
     </g>
-    <rect x="18" y="186" width="78" height="72" fill="url(#sw-{uid}-mist)" opacity="0.9" />
+
+    <!-- Upper apex jewel panes -->
+    <g opacity="0.72">
+      <path d="M57 52 C43 52, 26 68, 22 86 L57 86 Z" fill="url(#sw-{uid}-amethyst)" stroke="#f6d388" stroke-width="0.9" class="anim-glass-pulse" style="--dur: 5.4s;" />
+      <path d="M57 52 C71 52, 88 68, 92 86 L57 86 Z" fill="#312e81" stroke="#f6d388" stroke-width="0.9" class="anim-glass-pulse" style="--dur: 6s; --delay: 0.9s;" />
+    </g>
+
+    <!-- Waxing Moon Medallion Rosette -->
+    <g>
+      <circle cx="57" cy="106" r="19" fill="#171130" fill-opacity="0.78" stroke="#f6d388" stroke-width="1.15" />
+      <circle cx="57" cy="106" r="24" fill="none" stroke="#c4b5fd" stroke-width="0.85" stroke-dasharray="2 4" opacity="0.55" class="anim-halo-spin" style="--dur: 42s;" />
+      <!-- Waxing crescent moon -->
+      <path d="M60 95 A11 11 0 1 1 60 117 A8.5 8.5 0 1 0 60 95 Z" fill="#f5e6c8" stroke="#e5ae52" stroke-width="0.9" opacity="0.9" />
+      <circle cx="49" cy="102" r="1.4" fill="#fff4d1" class="anim-sparkle" style="--dur: 3.6s;" />
+    </g>
+
+    <!-- Misty nocturnal valley below horizon -->
+    <rect x="18" y="186" width="78" height="72" fill="url(#sw-{uid}-mist)" opacity="0.92" />
+    <path d="M18 206 Q44 192, 68 202 Q84 208, 96 198 L96 258 L18 258 Z" fill="#161030" stroke="#e5ae52" stroke-width="0.85" opacity="0.75" />
     <line x1="18" y1="186" x2="96" y2="186" stroke="#c4b5fd" stroke-width="1.1" opacity="0.65" />
-    <!-- Gnarled oak branch & nightshade berries -->
-    <g class="anim-reed" style="--delay: 0s;">
-      <path d="M24 258 C34 214, 42 162, 56 106 C62 84, 72 78, 82 88" fill="none" stroke="#e5ae52" stroke-width="2" stroke-linecap="round" />
-      <path d="M44 162 C62 152, 74 146, 86 134" fill="none" stroke="#a78bfa" stroke-width="1.3" />
-      <circle cx="80" cy="96" r="4.5" fill="url(#sw-{uid}-amethyst)" stroke="#fff4d1" stroke-width="0.9" />
-      <circle cx="72" cy="108" r="3.4" fill="#7c3aed" stroke="#f6d388" stroke-width="0.8" />
-      <circle cx="84" cy="136" r="3.8" fill="url(#sw-{uid}-amethyst)" stroke="#f6d388" stroke-width="0.8" />
+    <path d="M22 214 Q56 206, 92 216" fill="none" stroke="#a78bfa" stroke-width="1.05" opacity="0.48" class="anim-wave" />
+    <path d="M24 236 Q58 242, 90 234" fill="none" stroke="#f6d388" stroke-width="0.9" opacity="0.38" class="anim-wave-rev" />
+
+    <!-- Art Nouveau Night-Blooming Moonflower & Foliage -->
+    <g class="anim-reed" style="--dur: 6.2s; --delay: 0s;">
+      <!-- Graceful gilded whiplash stem -->
+      <path d="M30 258 C26 226, 42 198, 54 166 C58 156, 60 150, 62 144" fill="none" stroke="url(#sw-{uid}-gold)" stroke-width="2" stroke-linecap="round" />
+      <!-- Sculpted stained-glass leaves -->
+      <path d="M40 226 C26 216, 22 200, 32 190 C42 198, 46 212, 40 226 Z" fill="#4c1d95" stroke="#f6d388" stroke-width="0.95" stroke-linejoin="round" />
+      <path d="M46 200 C60 192, 74 196, 82 208 C68 214, 54 210, 46 200 Z" fill="url(#sw-{uid}-amethyst)" stroke="#f6d388" stroke-width="0.95" stroke-linejoin="round" />
+      <path d="M52 174 C38 168, 32 156, 38 146 C48 152, 54 162, 52 174 Z" fill="#3b1d6b" stroke="#f6d388" stroke-width="0.9" stroke-linejoin="round" />
+      <!-- Luminous Moonflower Chalice -->
+      <path d="M60 152 C48 144, 48 130, 58 126 C64 134, 64 144, 60 152 Z" fill="url(#sw-{uid}-amethyst)" stroke="#f6d388" stroke-width="0.95" />
+      <path d="M62 152 C74 146, 80 134, 72 126 C66 134, 62 142, 62 152 Z" fill="url(#sw-{uid}-amethyst)" stroke="#f6d388" stroke-width="0.95" />
+      <path d="M61 154 C54 142, 56 128, 64 122 C70 130, 68 144, 61 154 Z" fill="url(#sw-{uid}-petal)" stroke="#fff4d1" stroke-width="1" />
+      <circle cx="63" cy="136" r="2.2" fill="#fbbf24" stroke="#fff4d1" stroke-width="0.7" />
     </g>
-    <!-- Drifting raven feather -->
-    <g class="anim-drift-down" style="--dur: 6.4s; --delay: 0.4s;">
-      <path d="M42 126 C48 116, 56 114, 60 120 C56 128, 48 134, 42 126 Z" fill="url(#sw-{uid}-sheen)" stroke="#f6d388" stroke-width="0.8" />
+
+    <!-- Drifting raven feather with golden quill -->
+    <g class="anim-drift-down" style="--dur: 6.6s; --delay: 0.4s;">
+      <path d="M32 140 C38 128, 48 122, 54 124 C50 130, 48 134, 42 138 L44 134 C38 138, 34 140, 32 140 Z" fill="url(#sw-{uid}-sheen)" stroke="#f6d388" stroke-width="0.85" stroke-linejoin="round" />
+      <path d="M30 142 L53 125" stroke="#f6d388" stroke-width="0.7" stroke-linecap="round" />
     </g>
-    <circle cx="44" cy="86" r="1.8" fill="#fff4d1" class="anim-sparkle" style="--dur: 3.8s;" />
-    <circle cx="74" cy="170" r="1.6" fill="#c4b5fd" class="anim-firefly" style="--dur: 5.2s;" />
+    <circle cx="76" cy="166" r="1.7" fill="#c4b5fd" class="anim-firefly" style="--dur: 5.2s;" />
+    <circle cx="38" cy="242" r="1.4" fill="#fff4d1" class="anim-firefly" style="--dur: 4.6s; --delay: 1.8s;" />
   {/snippet}
 
   {#snippet rightLancet()}
+    <!-- Leaded lancet mullions -->
     <g stroke="#e5ae52" stroke-width="0.9" opacity="0.32">
-      <path d="M364 118 L442 118 M364 186 L442 186 M403 52 L403 258" />
+      <path d="M364 104 L442 104 M364 186 L442 186 M403 52 L403 258" />
     </g>
-    <rect x="364" y="186" width="78" height="72" fill="url(#sw-{uid}-mist)" opacity="0.9" />
+
+    <!-- Upper apex jewel panes -->
+    <g opacity="0.72">
+      <path d="M403 52 C417 52, 434 68, 438 86 L403 86 Z" fill="url(#sw-{uid}-amethyst)" stroke="#f6d388" stroke-width="0.9" class="anim-glass-pulse" style="--dur: 5.7s; --delay: 0.4s;" />
+      <path d="M403 52 C389 52, 372 68, 368 86 L403 86 Z" fill="#312e81" stroke="#f6d388" stroke-width="0.9" class="anim-glass-pulse" style="--dur: 6.2s; --delay: 1.2s;" />
+    </g>
+
+    <!-- Waning Moon Medallion Rosette -->
+    <g>
+      <circle cx="403" cy="106" r="19" fill="#171130" fill-opacity="0.78" stroke="#f6d388" stroke-width="1.15" />
+      <circle cx="403" cy="106" r="24" fill="none" stroke="#c4b5fd" stroke-width="0.85" stroke-dasharray="2 4" opacity="0.55" class="anim-halo-spin-rev" style="--dur: 44s;" />
+      <!-- Waning crescent moon -->
+      <path d="M400 95 A11 11 0 1 0 400 117 A8.5 8.5 0 1 1 400 95 Z" fill="#f5e6c8" stroke="#e5ae52" stroke-width="0.9" opacity="0.9" />
+      <circle cx="411" cy="102" r="1.4" fill="#fff4d1" class="anim-sparkle" style="--dur: 4s; --delay: 0.8s;" />
+    </g>
+
+    <!-- Misty nocturnal valley below horizon -->
+    <rect x="364" y="186" width="78" height="72" fill="url(#sw-{uid}-mist)" opacity="0.92" />
+    <path d="M442 206 Q416 192, 392 202 Q376 208, 364 198 L364 258 L442 258 Z" fill="#161030" stroke="#e5ae52" stroke-width="0.85" opacity="0.75" />
     <line x1="364" y1="186" x2="442" y2="186" stroke="#c4b5fd" stroke-width="1.1" opacity="0.65" />
-    <g class="anim-reed" style="--delay: 1.4s;">
-      <path d="M436 258 C426 214, 418 162, 404 106 C398 84, 388 78, 378 88" fill="none" stroke="#e5ae52" stroke-width="2" stroke-linecap="round" />
-      <path d="M416 162 C398 152, 386 146, 374 134" fill="none" stroke="#a78bfa" stroke-width="1.3" />
-      <circle cx="380" cy="96" r="4.5" fill="url(#sw-{uid}-amethyst)" stroke="#fff4d1" stroke-width="0.9" />
-      <circle cx="388" cy="108" r="3.4" fill="#7c3aed" stroke="#f6d388" stroke-width="0.8" />
-      <circle cx="376" cy="136" r="3.8" fill="url(#sw-{uid}-amethyst)" stroke="#f6d388" stroke-width="0.8" />
+    <path d="M368 214 Q404 206, 438 216" fill="none" stroke="#a78bfa" stroke-width="1.05" opacity="0.48" class="anim-wave-rev" />
+    <path d="M370 236 Q402 242, 436 234" fill="none" stroke="#f6d388" stroke-width="0.9" opacity="0.38" class="anim-wave" />
+
+    <!-- Art Nouveau Night-Blooming Moonflower & Foliage -->
+    <g class="anim-reed" style="--dur: 6.5s; --delay: 1.3s;">
+      <!-- Graceful gilded whiplash stem -->
+      <path d="M430 258 C434 226, 418 198, 406 166 C402 156, 400 150, 398 144" fill="none" stroke="url(#sw-{uid}-gold)" stroke-width="2" stroke-linecap="round" />
+      <!-- Sculpted stained-glass leaves -->
+      <path d="M420 226 C434 216, 438 200, 428 190 C418 198, 414 212, 420 226 Z" fill="#4c1d95" stroke="#f6d388" stroke-width="0.95" stroke-linejoin="round" />
+      <path d="M414 200 C400 192, 386 196, 378 208 C392 214, 406 210, 414 200 Z" fill="url(#sw-{uid}-amethyst)" stroke="#f6d388" stroke-width="0.95" stroke-linejoin="round" />
+      <path d="M408 174 C422 168, 428 156, 422 146 C412 152, 406 162, 408 174 Z" fill="#3b1d6b" stroke="#f6d388" stroke-width="0.9" stroke-linejoin="round" />
+      <!-- Luminous Moonflower Chalice -->
+      <path d="M400 152 C412 144, 412 130, 402 126 C396 134, 396 144, 400 152 Z" fill="url(#sw-{uid}-amethyst)" stroke="#f6d388" stroke-width="0.95" />
+      <path d="M398 152 C386 146, 380 134, 388 126 C394 134, 398 142, 398 152 Z" fill="url(#sw-{uid}-amethyst)" stroke="#f6d388" stroke-width="0.95" />
+      <path d="M399 154 C406 142, 404 128, 396 122 C390 130, 392 144, 399 154 Z" fill="url(#sw-{uid}-petal)" stroke="#fff4d1" stroke-width="1" />
+      <circle cx="397" cy="136" r="2.2" fill="#fbbf24" stroke="#fff4d1" stroke-width="0.7" />
     </g>
-    <g class="anim-drift-down" style="--dur: 6.8s; --delay: 2.1s;">
-      <path d="M418 134 C412 124, 404 122, 400 128 C404 136, 412 142, 418 134 Z" fill="url(#sw-{uid}-sheen)" stroke="#f6d388" stroke-width="0.8" />
+
+    <!-- Drifting raven feather with golden quill -->
+    <g class="anim-drift-down" style="--dur: 7s; --delay: 2.1s;">
+      <path d="M428 140 C422 128, 412 122, 406 124 C410 130, 412 134, 418 138 L416 134 C422 138, 426 140, 428 140 Z" fill="url(#sw-{uid}-sheen)" stroke="#f6d388" stroke-width="0.85" stroke-linejoin="round" />
+      <path d="M430 142 L407 125" stroke="#f6d388" stroke-width="0.7" stroke-linecap="round" />
     </g>
-    <circle cx="416" cy="86" r="1.8" fill="#fff4d1" class="anim-sparkle" style="--dur: 4.1s; --delay: 0.9s;" />
-    <circle cx="386" cy="172" r="1.6" fill="#c4b5fd" class="anim-firefly" style="--dur: 4.8s; --delay: 1.5s;" />
+    <circle cx="384" cy="168" r="1.7" fill="#c4b5fd" class="anim-firefly" style="--dur: 4.8s; --delay: 1.5s;" />
+    <circle cx="422" cy="240" r="1.4" fill="#fff4d1" class="anim-firefly" style="--dur: 5.4s; --delay: 0.6s;" />
   {/snippet}
 
   {#snippet centerLancet()}

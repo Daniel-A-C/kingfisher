@@ -366,7 +366,7 @@
     .still-waters-triptych :global(.anim-flutter) {
       animation: swWingFlutter var(--dur, 0.24s) ease-in-out var(--delay, 0s) infinite alternate;
       transform-box: fill-box;
-      transform-origin: left center;
+      transform-origin: var(--origin, right bottom);
     }
 
     .still-waters-triptych :global(.anim-wing-breathe) {

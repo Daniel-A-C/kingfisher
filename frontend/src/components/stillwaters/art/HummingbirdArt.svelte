@@ -113,8 +113,8 @@
     <!-- Hovering Hummingbird -->
     <g class="anim-hover" style="--dur: 2.8s;">
       <g class="sw-subject-attention">
-        <!-- Rapid-flutter stained-glass wings -->
-        <g class="anim-flutter" style="--dur: 0.22s;">
+        <!-- Rapid-flutter stained-glass wings (pivoted at shoulder base) -->
+        <g class="anim-flutter" style="--dur: 0.22s; --origin: 94% 90%;">
           <path d="M196 124 C172 90, 146 72, 130 76 C138 98, 158 118, 188 132 Z" fill="url(#sw-{uid}-wing)" stroke="#f6d388" stroke-width="1.4" stroke-linejoin="round" />
           <path d="M192 128 C164 106, 140 98, 126 106 C138 122, 162 132, 188 136 Z" fill="url(#sw-{uid}-wing)" stroke="#f6d388" stroke-width="1.2" opacity="0.82" />
         </g>
