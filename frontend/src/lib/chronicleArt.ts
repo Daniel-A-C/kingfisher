@@ -22,6 +22,29 @@ export interface WildTendril {
   budY: number;
 }
 
+export interface BranchNodePlacement {
+  cx: number;
+  cy: number;
+  stemPath: string;
+}
+
+export interface BranchLayoutOptions {
+  count: number;
+  anchorX: number;
+  anchorY: number;
+  dir: -1 | 1;
+  svgHeight: number;
+  minReach: number;
+  edgeMargin: number;
+  maxSpread: number;
+  idealRowGap: number;
+  idealColGap: number;
+  /** Tilt direction & intensity in [-1, 1] (negative leans left, positive leans right). */
+  lean?: number;
+  /** Deterministic seed for organic Art Nouveau stem & bloom variation. */
+  seed?: number;
+}
+
 function f(n: number): string {
   return n.toFixed(1);
 }
@@ -177,11 +200,187 @@ export function buildWildTendrils(points: { x: number; y: number }[]): WildTendr
   return tendrils;
 }
 
+/** Deterministic pseudo-random in [-1, 1] for organic botanical variation without render jitter. */
+function organicNoise(seed: number, salt: number): number {
+  const x = Math.sin(seed * 127.1 + salt * 311.7) * 43758.5453123;
+  return (x - Math.floor(x)) * 2 - 1;
+}
+
+/**
+ * Arranges a day's task blossoms or commit leaves into an organic Art Nouveau
+ * botanical spray/bouquet. Small counts stay close and intimate near the vine,
+ * while larger counts unfurl across multiple arched, gently tilted tiers with
+ * subtle deterministic randomness and sinuous whiplash stems.
+ */
+export function layoutBranchNodes(opts: BranchLayoutOptions): BranchNodePlacement[] {
+  const {
+    count,
+    anchorX,
+    anchorY,
+    dir,
+    svgHeight,
+    minReach,
+    edgeMargin,
+    maxSpread,
+    idealRowGap,
+    idealColGap,
+    lean = 0.75,
+    seed = 1,
+  } = opts;
+
+  if (count <= 0) return [];
+
+  const rawMaxReach = dir === -1 ? anchorY - edgeMargin : svgHeight - edgeMargin - anchorY;
+  const maxReach = Math.max(minReach + 12, rawMaxReach);
+  const availSpan = Math.max(0, maxReach - minReach);
+
+  // Graceful Art Nouveau bouquet lean (~10°–15°) with subtle per-branch variation
+  const leanSign = lean === 0 ? 1 : Math.sign(lean);
+  const tiltAngle = lean * (0.19 + 0.05 * Math.abs(organicNoise(seed, 3)));
+  const sinTilt = Math.sin(tiltAngle);
+  const cosTilt = Math.cos(tiltAngle);
+  const maxHorizontalOffset = maxSpread * 0.62;
+
+  let nodeIndex = 0;
+  const makePlacement = (
+    localX: number,
+    localReach: number,
+    xJitterAmp: number,
+    yJitterAmp: number
+  ): BranchNodePlacement => {
+    const idx = nodeIndex++;
+    const nX = organicNoise(seed + idx * 17, 11);
+    const nY = organicNoise(seed + idx * 17, 23);
+    const nC1 = organicNoise(seed + idx * 17, 37);
+    const nC2 = organicNoise(seed + idx * 17, 53);
+
+    // Apply bouquet tilt (outer tiers drift gracefully in the lean direction and rows angle subtly)
+    const tiltedX = localX * cosTilt + localReach * sinTilt + nX * xJitterAmp;
+    const tiltedReach = localReach * cosTilt - localX * sinTilt * 0.42 + nY * yJitterAmp;
+
+    const clampedX = Math.max(-maxHorizontalOffset, Math.min(maxHorizontalOffset, tiltedX));
+    const clampedReach = Math.min(maxReach, Math.max(minReach * 0.84, tiltedReach));
+    const cx = anchorX + clampedX;
+    const cy = Math.max(edgeMargin, Math.min(svgHeight - edgeMargin, anchorY + dir * clampedReach));
+
+    // Sinuous Victor Horta whiplash S-curve cubic Bézier stem
+    const dx = cx - anchorX;
+    const dy = cy - anchorY;
+    const c1x = anchorX + dx * (0.18 + 0.08 * nC1) + leanSign * (5 + 3 * Math.abs(nC1));
+    const c1y = anchorY + dy * (0.42 + 0.08 * nC2);
+    const c2x = anchorX + dx * (0.76 + 0.08 * nC2) - leanSign * (3 + 2 * Math.abs(nC2));
+    const c2y = anchorY + dy * (0.68 + 0.08 * nC1);
+
+    return {
+      cx,
+      cy,
+      stemPath: `M ${f(anchorX)} ${f(anchorY)} C ${f(c1x)} ${f(c1y)}, ${f(c2x)} ${f(c2y)}, ${f(cx)} ${f(cy)}`,
+    };
+  };
+
+  if (count === 1) {
+    return [makePlacement(0, minReach + 6, 4, 4)];
+  }
+
+  if (count === 2) {
+    const half = Math.min(maxSpread * 0.44, idealColGap * 0.68);
+    const reach = minReach + 8;
+    return [
+      makePlacement(-half, reach - 3, 4, 5),
+      makePlacement(half, reach + 5, 4, 5),
+    ];
+  }
+
+  if (count === 3) {
+    const half = Math.min(maxSpread * 0.48, idealColGap * 1.05);
+    const lift = Math.min(availSpan * 0.42, idealRowGap * 0.74);
+    return [
+      makePlacement(-half, minReach, 5, 5),
+      makePlacement(0, minReach + lift, 5, 6),
+      makePlacement(half, minReach + 4, 5, 5),
+    ];
+  }
+
+  // Multi-tier expanding floral bouquet for 4+ nodes
+  const maxPerTier = Math.max(2, Math.floor(maxSpread / (idealColGap * 0.86)) + 1);
+  const minTiers = Math.ceil(count / maxPerTier);
+  const maxTiersByHeight = Math.max(2, Math.floor(availSpan / (idealRowGap * 0.68)) + 1);
+  const desiredTiers = Math.max(2, Math.round(Math.sqrt(count * 1.05)));
+  const tierCount = Math.min(
+    count,
+    Math.max(2, Math.max(minTiers, Math.min(maxTiersByHeight, desiredTiers)))
+  );
+
+  // Distribute nodes across tiers so inner tiers (near vine) are slightly narrower
+  // and outer tiers (out in the open space) bloom wider like a natural floral spray.
+  const weights = Array.from({ length: tierCount }, (_, t) =>
+    tierCount === 1 ? 1 : 0.78 + 0.44 * (t / (tierCount - 1))
+  );
+  const sumW = weights.reduce((acc, w) => acc + w, 0);
+  const tierSizes = weights.map((w) => Math.max(1, Math.round((count * w) / sumW)));
+
+  let assigned = tierSizes.reduce((acc, s) => acc + s, 0);
+  while (assigned < count) {
+    for (let t = tierCount - 1; t >= 0 && assigned < count; t--) {
+      tierSizes[t]++;
+      assigned++;
+    }
+  }
+  while (assigned > count) {
+    let maxIdx = 0;
+    for (let t = 1; t < tierCount; t++) {
+      if (tierSizes[t] > tierSizes[maxIdx]) maxIdx = t;
+    }
+    if (tierSizes[maxIdx] > 1) {
+      tierSizes[maxIdx]--;
+      assigned--;
+    } else {
+      break;
+    }
+  }
+
+  // Leave a small headroom cushion (~8px) so tilted/jittered outer blooms don't flatten on the edge
+  const effectiveAvailSpan = Math.max(0, availSpan - 8);
+  const maxTierStep = idealRowGap * 1.45;
+  const usedSpan = Math.min(effectiveAvailSpan, (tierCount - 1) * maxTierStep);
+  const tierStep = tierCount > 1 ? usedSpan / (tierCount - 1) : 0;
+
+  const placements: BranchNodePlacement[] = [];
+  for (let t = 0; t < tierCount; t++) {
+    const k = tierSizes[t];
+    const tierFrac = tierCount > 1 ? t / (tierCount - 1) : 1;
+    const baseReach = minReach + t * tierStep;
+
+    // Fan flares gracefully outward on higher tiers, with a slight alternating stagger
+    const tierMaxSpread = maxSpread * (0.6 + 0.34 * tierFrac);
+    const naturalSpan = (k - 1) * idealColGap * (1.04 + 0.14 * tierFrac);
+    const tierSpan = Math.min(tierMaxSpread, naturalSpan);
+    const tierStagger = ((t % 2 === 0 ? -1 : 1) * idealColGap * 0.14) + organicNoise(seed + t * 29, 7) * 5;
+    const xJitter = Math.min(idealColGap * 0.16, 6.5);
+    const yJitter = Math.min(tierStep * 0.2, 8.5);
+
+    for (let j = 0; j < k; j++) {
+      const u = k === 1 ? 0 : (j / (k - 1)) * 2 - 1;
+      const localX = u * (tierSpan / 2) + tierStagger;
+      const archLift = k >= 3 ? Math.min(11, tierStep * 0.24) * (1 - u * u) : 0;
+      placements.push(makePlacement(localX, baseReach + archLift, xJitter, yJitter));
+    }
+  }
+
+  return placements;
+}
+
 /**
  * Generates a graceful arched gossamer Bézier arc connecting a hovered task
  * blossom to its auto-linked commit leaf across the vine canvas.
  */
-export function buildGossamerLinkArc(ax: number, ay: number, bx: number, by: number): string {
+export function buildGossamerLinkArc(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  midY = 185
+): string {
   const mx = (ax + bx) / 2;
   const my = (ay + by) / 2;
   const dx = bx - ax;
@@ -189,7 +388,7 @@ export function buildGossamerLinkArc(ax: number, ay: number, bx: number, by: num
   const dist = Math.hypot(dx, dy);
   const arch = Math.min(72, Math.max(24, dist * 0.24));
   // Bow subtly upward if both nodes are in the lower half, otherwise downward/outward
-  const bowDir = my > 185 ? -1 : 1;
+  const bowDir = my > midY ? -1 : 1;
   const cx = mx - (dy / Math.max(dist, 1)) * (arch * 0.28);
   const cy = my + bowDir * arch;
   return `M ${f(ax)} ${f(ay)} Q ${f(cx)} ${f(cy)}, ${f(bx)} ${f(by)}`;

@@ -18,6 +18,7 @@
     buildGossamerLinkArc,
     buildRosetteGeometry,
     buildWildTendrils,
+    layoutBranchNodes,
     type BotanicalLeafGeometry,
     type RosetteGeometry,
     type WildTendril,
@@ -87,6 +88,23 @@
 
   let scrollEl: HTMLDivElement | undefined = $state();
   let searchInputEl: HTMLInputElement | undefined = $state();
+  let stageHeight = $state(0);
+  let stageWidth = $state(0);
+
+  $effect(() => {
+    const el = scrollEl;
+    if (!el) return;
+    const sync = () => {
+      const h = Math.floor(el.clientHeight);
+      const w = Math.floor(el.clientWidth);
+      if (h > 0 && h !== stageHeight) stageHeight = h;
+      if (w > 0 && w !== stageWidth) stageWidth = w;
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 
   let chronicle = $state<ChronicleData | null>(null);
   let selectedTarget = $state<FolioTarget | null>(null);
@@ -383,21 +401,47 @@
   });
 
   // Compute organic Horta vine geometry across [root?, ...days, present?]
-  const svgHeight = 350;
+  let svgHeight = $derived(stageHeight > 0 ? Math.max(220, stageHeight) : 350);
   let vineGeometry = $derived.by(() => {
-    const spacing = 188;
     const padX = 110;
     const totalNodes =
       dayClusters.length + (hasRootNode ? 1 : 0) + (hasPresentNode ? 1 : 0);
-    const width = Math.max(820, padX * 2 + Math.max(0, totalNodes - 1) * spacing);
-    const midY = 185;
+
+    // Give denser days slightly wider horizontal slots so multi-tier bouquets
+    // can fan out cleanly without colliding with neighboring days.
+    const dayHalfWidths = dayClusters.map((cluster) => {
+      const peak = Math.max(cluster.tasks.length, cluster.commits.length);
+      return 94 + Math.min(68, Math.max(0, peak - 8) * 4.5);
+    });
+
+    const nodeHalfWidths: number[] = [];
+    if (hasRootNode) nodeHalfWidths.push(78);
+    for (const hw of dayHalfWidths) nodeHalfWidths.push(hw);
+    if (hasPresentNode) nodeHalfWidths.push(78);
+
+    const rawXs: number[] = [];
+    for (let i = 0; i < totalNodes; i++) {
+      if (i === 0) {
+        rawXs.push(padX);
+      } else {
+        rawXs.push(rawXs[i - 1] + nodeHalfWidths[i - 1] + nodeHalfWidths[i]);
+      }
+    }
+
+    const naturalWidth = totalNodes > 0 ? rawXs[totalNodes - 1] + padX : 820;
+    const minWidth = Math.max(820, stageWidth);
+    const width = Math.max(minWidth, naturalWidth);
+    const midY = Math.round(svgHeight * 0.51);
+    const waveAmp = Math.min(32, Math.max(16, Math.round(svgHeight * 0.072)));
+
+    const rawSpan = totalNodes > 1 ? rawXs[totalNodes - 1] - rawXs[0] : 0;
+    const targetSpan = width - padX * 2;
+    const xScale = rawSpan > 0 && targetSpan > rawSpan ? targetSpan / rawSpan : 1;
 
     const allPoints: { x: number; y: number }[] = Array.from({ length: totalNodes }, (_, i) => {
       const x =
-        totalNodes <= 1
-          ? width / 2
-          : padX + (i * (width - padX * 2)) / Math.max(1, totalNodes - 1);
-      const wave = Math.sin(i * 1.35 + 0.5) * 32;
+        totalNodes <= 1 ? width / 2 : padX + (rawXs[i] - rawXs[0]) * xScale;
+      const wave = Math.sin(i * 1.35 + 0.5) * waveAmp;
       return { x, y: midY + wave };
     });
 
@@ -443,50 +487,73 @@
     const branches: DayBranch[] = dayClusters.map((cluster, dayIdx) => {
       const anchor = dayPoints[dayIdx];
       const goUp = dayIdx % 2 === 0;
-      const dir = goUp ? -1 : 1;
-      const n = cluster.tasks.length;
+      const dir: -1 | 1 = goUp ? -1 : 1;
+      const leafDir: -1 | 1 = goUp ? 1 : -1;
+      const daySpreadBudget = Math.min(dayHalfWidths[dayIdx] * 1.68 * Math.min(xScale, 1.25), 268);
+
+      const dateSeed = Array.from(cluster.dateKey).reduce(
+        (acc, ch, idx) => acc + ch.charCodeAt(0) * (idx + 7),
+        dayIdx * 31 + 13
+      );
+      const blossomLean = 0.72 + ((dateSeed % 17) / 17) * 0.28;
+      const leafLean = 0.64 + (((dateSeed * 7) % 19) / 19) * 0.28;
+
+      const blossomPlacements = layoutBranchNodes({
+        count: cluster.tasks.length,
+        anchorX: anchor.x,
+        anchorY: anchor.y,
+        dir,
+        svgHeight,
+        minReach: 58,
+        edgeMargin: 38,
+        maxSpread: daySpreadBudget,
+        idealRowGap: 38,
+        idealColGap: 38,
+        lean: blossomLean,
+        seed: dateSeed,
+      });
 
       const blossoms: BlossomNode[] = cluster.tasks.map((task, ti) => {
-        const spread = n === 1 ? 0 : (ti / (n - 1) - 0.5) * Math.min(130, 42 * n);
-        const tierOffset = (ti % 2) * 26 + Math.floor(ti / 4) * 22;
-        const reach = 62 + tierOffset;
-        const cx = anchor.x + spread;
-        const cy = Math.max(44, Math.min(svgHeight - 46, anchor.y + dir * reach));
-        const ctrlX = anchor.x + spread * 0.35;
-        const ctrlY = anchor.y + dir * (reach * 0.58);
-        const stemPath = `M ${anchor.x} ${anchor.y} Q ${ctrlX} ${ctrlY}, ${cx} ${cy}`;
+        const p = blossomPlacements[ti];
+        const radius = blossomRadius(task.priority);
         return {
           task,
-          cx,
-          cy,
-          r: blossomRadius(task.priority),
+          cx: p.cx,
+          cy: p.cy,
+          r: radius,
           color: blossomColor(task),
-          stemPath,
+          stemPath: p.stemPath,
           delayMs: 120 + Math.min(dayIdx * 45 + ti * 30, 560),
-          rosette: buildRosetteGeometry(cx, cy, blossomRadius(task.priority), task.priority),
+          rosette: buildRosetteGeometry(p.cx, p.cy, radius, task.priority),
         };
       });
 
-      const leafDir = -dir;
-      const cn = cluster.commits.length;
+      const leafPlacements = layoutBranchNodes({
+        count: cluster.commits.length,
+        anchorX: anchor.x,
+        anchorY: anchor.y,
+        dir: leafDir,
+        svgHeight,
+        minReach: 50,
+        edgeMargin: 32,
+        maxSpread: daySpreadBudget,
+        idealRowGap: 30,
+        idealColGap: 30,
+        lean: leafLean,
+        seed: dateSeed + 997,
+      });
+
       const leaves: CommitLeafNode[] = cluster.commits.map((commit, ci) => {
-        const spread = cn === 1 ? 0 : (ci / (cn - 1) - 0.5) * Math.min(136, 32 * cn);
-        const tierOffset = (ci % 2) * 22 + Math.floor(ci / 5) * 18;
-        const reach = 50 + tierOffset;
-        const cx = anchor.x + spread;
-        const cy = Math.max(36, Math.min(svgHeight - 36, anchor.y + leafDir * reach));
-        const ctrlX = anchor.x + spread * 0.4;
-        const ctrlY = anchor.y + leafDir * (reach * 0.52);
-        const stemPath = `M ${anchor.x} ${anchor.y} Q ${ctrlX} ${ctrlY}, ${cx} ${cy}`;
+        const p = leafPlacements[ci];
         const leafSize = commitLeafSize(commit);
         return {
           commit,
-          cx,
-          cy,
+          cx: p.cx,
+          cy: p.cy,
           size: leafSize,
-          stemPath,
+          stemPath: p.stemPath,
           delayMs: 160 + Math.min(dayIdx * 45 + ci * 24, 600),
-          leaf: buildBotanicalLeafGeometry(cx, cy, leafSize, anchor.x, anchor.y, Boolean(commit.is_merge)),
+          leaf: buildBotanicalLeafGeometry(p.cx, p.cy, leafSize, anchor.x, anchor.y, Boolean(commit.is_merge)),
         };
       });
 
@@ -511,6 +578,7 @@
 
     return {
       width,
+      midY,
       mainPath,
       rootPoint,
       presentPoint,
@@ -534,7 +602,7 @@
           if (b) {
             arcs.push({
               id: `${hoveredTaskId}-${c.hash}`,
-              d: buildGossamerLinkArc(a.x, a.y, b.x, b.y),
+              d: buildGossamerLinkArc(a.x, a.y, b.x, b.y, vineGeometry.midY),
               x1: a.x,
               y1: a.y,
               x2: b.x,
@@ -551,7 +619,7 @@
           if (b) {
             arcs.push({
               id: `${hoveredCommitHash}-${t.id}`,
-              d: buildGossamerLinkArc(a.x, a.y, b.x, b.y),
+              d: buildGossamerLinkArc(a.x, a.y, b.x, b.y, vineGeometry.midY),
               x1: a.x,
               y1: a.y,
               x2: b.x,
