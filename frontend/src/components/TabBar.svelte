@@ -3,6 +3,7 @@
   import { edgeHighlight } from "../lib/edgeHighlight";
   import { formatBinding, resolveKeybindings } from "../lib/keybindings";
   import { prefersReducedMotion } from "../lib/motion";
+  import { resolveStillWatersArt } from "../lib/stillWatersCatalog";
   import type { Board } from "../lib/types";
 
   interface Props {
@@ -497,8 +498,13 @@
     {#each openTabs as path (path)}
       {@const info = tabLabel(path)}
       {@const isActive = !homeActive && path === activeTab}
-      <div class="kf-tab" class:active={isActive}>
-        <!-- Belle Époque Royal-Crimson & Gold Ribbon Tails (unfurl on active) -->
+      {@const tabArt = resolveStillWatersArt(boards[path]?.project.art, info.name)}
+      <div
+        class="kf-tab"
+        class:active={isActive}
+        style="--tab-accent: {tabArt.theme.primary}; --tab-deep: {tabArt.theme.primaryDeep}; --tab-secondary: {tabArt.theme.secondary}; --tab-card-rgb: {tabArt.theme.cardRgb}; --tab-surface-rgb: {tabArt.theme.surfaceRgb};"
+      >
+        <!-- Belle Époque Jewel & Gold Ribbon Tails (unfurl on active) -->
         <svg
           class="tab-ribbon-tail left"
           viewBox="0 0 18 24"
@@ -506,7 +512,8 @@
         >
           <path
             d="M18 3 L2 3 L8 12 L2 21 L18 21 Z"
-            fill="rgba(150, 38, 48, 0.9)"
+            fill={tabArt.theme.secondary}
+            fill-opacity="0.88"
             stroke="#f6d388"
             stroke-width="1.15"
             stroke-linejoin="round"
@@ -524,7 +531,8 @@
         >
           <path
             d="M18 3 L2 3 L8 12 L2 21 L18 21 Z"
-            fill="rgba(150, 38, 48, 0.9)"
+            fill={tabArt.theme.secondary}
+            fill-opacity="0.88"
             stroke="#f6d388"
             stroke-width="1.15"
             stroke-linejoin="round"
@@ -556,7 +564,7 @@
             stroke-width="0.85"
             stroke-linecap="round"
           />
-          <circle cx="7" cy="21" r="1.7" fill="#46d9ec" stroke="#f6d388" stroke-width="0.6" />
+          <circle cx="7" cy="21" r="1.7" fill={tabArt.theme.primary} stroke="#f6d388" stroke-width="0.6" />
         </svg>
         <svg
           class="tab-filigree-ear right"
@@ -577,7 +585,7 @@
             stroke-width="0.85"
             stroke-linecap="round"
           />
-          <circle cx="7" cy="21" r="1.7" fill="#46d9ec" stroke="#f6d388" stroke-width="0.6" />
+          <circle cx="7" cy="21" r="1.7" fill={tabArt.theme.primary} stroke="#f6d388" stroke-width="0.6" />
         </svg>
 
         <!-- Grand Mucha Cathedral-Cameo Apex Crown -->
@@ -594,18 +602,19 @@
             stroke-width="1.6"
             stroke-linecap="round"
           />
-          <!-- Inner cerulean stained-glass fillet -->
+          <!-- Inner stained-glass jewel fillet -->
           <path
             d="M22 22 C37 16, 50 11, 64 8.5 C78 11, 91 16, 106 22"
             fill="none"
-            stroke="#46d9ec"
+            stroke={tabArt.theme.primary}
             stroke-width="1.15"
             stroke-linecap="round"
           />
-          <!-- Royal-crimson triple-arch cameo pediment -->
+          <!-- Secondary jewel triple-arch cameo pediment -->
           <path
             d="M44 21 C49 14, 56 11, 64 11 C72 11, 79 14, 84 21 Z"
-            fill="rgba(150, 38, 48, 0.72)"
+            fill={tabArt.theme.secondary}
+            fill-opacity="0.72"
             stroke="#f6d388"
             stroke-width="1"
           />
@@ -624,10 +633,10 @@
             stroke-width="1.05"
             stroke-linecap="round"
           />
-          <!-- Central crimson & gold kingfisher lotus finial -->
+          <!-- Central jewel & gold lotus finial -->
           <path
             d="M64 1 C68.5 7, 72 12.5, 64 18.5 C56 12.5, 59.5 7, 64 1 Z"
-            fill="#962630"
+            fill={tabArt.theme.secondary}
             stroke="#f6d388"
             stroke-width="1.15"
             stroke-linejoin="round"
@@ -636,15 +645,15 @@
             cx="64"
             cy="10.5"
             r="3"
-            fill="#46d9ec"
+            fill={tabArt.theme.primary}
             stroke="#fff0c2"
             stroke-width="0.95"
           />
           <!-- Gilded bead finials -->
           <circle cx="39" cy="14" r="1.7" fill="#f6d388" />
           <circle cx="89" cy="14" r="1.7" fill="#f6d388" />
-          <circle cx="24" cy="18.5" r="1.3" fill="rgba(70, 217, 236, 0.85)" />
-          <circle cx="104" cy="18.5" r="1.3" fill="rgba(70, 217, 236, 0.85)" />
+          <circle cx="24" cy="18.5" r="1.3" fill={tabArt.theme.primary} fill-opacity="0.85" />
+          <circle cx="104" cy="18.5" r="1.3" fill={tabArt.theme.primary} fill-opacity="0.85" />
         </svg>
 
         <!-- Arched Stained-Glass Cameo Lunette Body -->
@@ -690,6 +699,9 @@
           >
             ×
           </button>
+          {#if isActive}
+            <span class="tab-active-rail" aria-hidden="true"></span>
+          {/if}
         </div>
 
         <!-- Lower Faceted Drop-Pendant Jewel (kisses the vine frieze) -->
@@ -1459,16 +1471,16 @@
     align-items: center;
     flex-shrink: 0;
     scroll-snap-align: start;
-    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: translate 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .kf-tab:hover {
-    transform: translateY(-2px);
+    translate: 0 -2px;
     z-index: 3;
   }
 
   .kf-tab.active {
-    transform: translateY(-2px);
+    translate: 0 -2px;
     z-index: 5;
   }
 
@@ -1573,13 +1585,13 @@
     background:
       radial-gradient(
         ellipse at 50% 0%,
-        rgba(30, 168, 184, calc(var(--kf-opacity) * 0.22)) 0%,
+        color-mix(in srgb, var(--tab-accent, #46d9ec) calc(var(--kf-opacity) * 24% + 4%), transparent) 0%,
         transparent 68%
       ),
       linear-gradient(
         180deg,
-        rgba(15, 40, 44, calc(var(--kf-opacity) * 0.86 + 0.06)) 0%,
-        rgba(7, 20, 24, calc(var(--kf-opacity) * 0.88 + 0.04)) 100%
+        rgba(var(--tab-card-rgb, 15, 40, 44), calc(var(--kf-opacity) * 0.86 + 0.06)) 0%,
+        rgba(var(--tab-surface-rgb, 7, 20, 24), calc(var(--kf-opacity) * 0.88 + 0.04)) 100%
       );
     box-shadow:
       inset 0 0 0 2px rgba(7, 20, 24, 0.56),
@@ -1616,25 +1628,25 @@
     background:
       radial-gradient(
         ellipse at 50% 6%,
-        rgba(150, 38, 48, 0.48) 0%,
+        color-mix(in srgb, var(--tab-secondary, #962630) 44%, transparent) 0%,
         rgba(220, 162, 72, 0.2) 38%,
-        rgba(30, 168, 184, 0.34) 72%,
-        rgba(9, 28, 34, calc(var(--kf-opacity) * 0.88 + 0.12)) 100%
+        color-mix(in srgb, var(--tab-deep, #1ea8b8) 38%, transparent) 72%,
+        rgba(var(--tab-surface-rgb, 9, 28, 34), calc(var(--kf-opacity) * 0.88 + 0.12)) 100%
       );
     box-shadow:
-      inset 0 0 0 2px rgba(7, 20, 24, 0.62),
-      inset 0 0 0 3.5px rgba(70, 217, 236, 0.56),
-      0 0 20px rgba(70, 217, 236, 0.3),
+      inset 0 0 0 2px rgba(var(--tab-surface-rgb, 7, 20, 24), 0.62),
+      inset 0 0 0 3.5px color-mix(in srgb, var(--tab-accent, #46d9ec) 58%, transparent),
+      0 0 20px color-mix(in srgb, var(--tab-accent, #46d9ec) 32%, transparent),
       0 0 10px rgba(246, 211, 136, 0.28);
   }
 
-  /* Non-color active bottom rail (WCAG 1.4.1) using border rather than box-shadow */
-  .kf-tab.active .tab-cameo-shell::after {
-    content: "";
+  /* Non-color active bottom rail (WCAG 1.4.1) using an explicit element so ::before/::after stay free for breath highlight */
+  .tab-active-rail {
     position: absolute;
     inset: auto 10px 0;
-    border-block-end: 2px solid var(--kf-cerulean);
+    border-block-end: 2px solid var(--tab-accent, var(--kf-cerulean));
     pointer-events: none;
+    z-index: 3;
   }
 
   /* Subtle internal Tiffany leaded-glass lattice */

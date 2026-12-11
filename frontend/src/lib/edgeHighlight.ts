@@ -59,6 +59,57 @@ const CERULEAN_PALETTE: Palette = {
   bloomMid: 'rgba(70, 217, 236, 0.09)',
 };
 
+function hexToRgb(hex: string): [number, number, number] | null {
+  const clean = hex.trim().replace(/^#/, '');
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b) ? null : [r, g, b];
+  }
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b) ? null : [r, g, b];
+  }
+  return null;
+}
+
+function buildJewelPalette(hex: string, mixGold = false): Palette {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return mixGold ? GOLD_PALETTE : CERULEAN_PALETTE;
+  const [rawR, rawG, rawB] = rgb;
+  // For regular cards, blend the board's jewel hue gently with warm Art Nouveau gold
+  const r = mixGold ? Math.round(rawR * 0.48 + 246 * 0.52) : rawR;
+  const g = mixGold ? Math.round(rawG * 0.48 + 211 * 0.52) : rawG;
+  const b = mixGold ? Math.round(rawB * 0.48 + 136 * 0.52) : rawB;
+  const coreR = Math.min(255, Math.round(r + (255 - r) * 0.72));
+  const coreG = Math.min(255, Math.round(g + (255 - g) * 0.72));
+  const coreB = Math.min(255, Math.round(b + (255 - b) * 0.72));
+  return {
+    core: `rgb(${coreR}, ${coreG}, ${coreB})`,
+    ribbon: `rgb(${r}, ${g}, ${b})`,
+    bloomInner: `rgba(${coreR}, ${coreG}, ${coreB}, 0.25)`,
+    bloomMid: `rgba(${r}, ${g}, ${b}, 0.11)`,
+  };
+}
+
+function resolveRipplePalette(node: HTMLElement, cs: CSSStyleDeclaration): Palette {
+  const localAccent =
+    cs.getPropertyValue('--kf-card-accent').trim() ||
+    cs.getPropertyValue('--tab-accent').trim();
+  const themeAccent = localAccent || cs.getPropertyValue('--kf-theme-primary').trim();
+  const isAccentFocused =
+    node.matches('.pinned, .is-flight, .is-active, .in-flight') ||
+    Boolean(node.closest('.kf-tab.active'));
+
+  if (themeAccent) {
+    return buildJewelPalette(themeAccent, !isAccentFocused);
+  }
+  return isAccentFocused ? CERULEAN_PALETTE : GOLD_PALETTE;
+}
+
 import { isElementReducedMotion } from './motion';
 
 function parseRadius(val: string): number {
@@ -326,11 +377,8 @@ export function edgeHighlight(node: HTMLElement) {
     const dCW = buildDirectionalPath(segments, totalLen, entry.s, halfLen, 1);
     const dCCW = buildDirectionalPath(segments, totalLen, entry.s, halfLen, -1);
 
-    // Match the card or tab's active stained-glass palette (cerulean for pinned/active/in-flight, gold otherwise)
-    const isCerulean =
-      node.matches('.pinned, .is-flight, .is-active, .in-flight') ||
-      Boolean(node.closest('.kf-tab.active'));
-    const palette = isCerulean ? CERULEAN_PALETTE : GOLD_PALETTE;
+    // Match the card, tab, or board's active Still Waters stained-glass jewel palette
+    const palette = resolveRipplePalette(node, cs);
 
     cleanupOverlay();
 

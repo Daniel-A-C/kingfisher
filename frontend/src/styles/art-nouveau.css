@@ -14,6 +14,14 @@
   --kf-amethyst: #9f79c8;
   --kf-sage: #6bb594;
 
+  /* Active Still Waters board theme tokens (overridden per-project on .kf-shell) */
+  --kf-theme-primary: #46d9ec;
+  --kf-theme-primary-deep: #1ea8b8;
+  --kf-theme-secondary: #c83e47;
+  --kf-theme-surface-rgb: 7, 20, 24;
+  --kf-theme-card-rgb: 11, 27, 32;
+  --kf-theme-pinned-rgb: 14, 42, 48;
+
   /* Translucent stained-glass base RGBs (Deep Prussian midnight-teal) */
   --kf-moss-rgb: 7, 20, 24;
   --kf-patina-rgb: 12, 34, 38;
@@ -72,27 +80,28 @@ body,
   background:
     radial-gradient(
       ellipse at 14% 0%,
-      rgba(30, 168, 184, calc(var(--kf-opacity) * 0.36)) 0%,
-      transparent 52%
+      color-mix(in srgb, var(--kf-theme-primary-deep) calc(var(--kf-opacity) * 38%), transparent) 0%,
+      transparent 54%
     ),
     radial-gradient(
       ellipse at 86% 6%,
-      rgba(150, 38, 48, calc(var(--kf-opacity) * 0.28)) 0%,
-      transparent 48%
+      color-mix(in srgb, var(--kf-theme-secondary) calc(var(--kf-opacity) * 30%), transparent) 0%,
+      transparent 50%
     ),
     radial-gradient(
       ellipse at 50% 100%,
-      rgba(220, 162, 72, calc(var(--kf-opacity) * 0.24)) 0%,
-      transparent 56%
+      color-mix(in srgb, var(--kf-theme-primary) calc(var(--kf-opacity) * 20%), transparent) 0%,
+      transparent 58%
     ),
-    rgba(var(--kf-moss-rgb), var(--kf-opacity));
+    rgba(var(--kf-theme-surface-rgb), var(--kf-opacity));
   border: 2px solid var(--kf-lead-gold-bright);
   border-radius: 14px;
   box-shadow:
-    inset 0 0 0 4px rgba(10, 24, 28, calc(var(--kf-opacity) * 0.5)),
+    inset 0 0 0 4px rgba(var(--kf-theme-surface-rgb), calc(var(--kf-opacity) * 0.55)),
     inset 0 0 0 6px rgba(246, 211, 136, 0.26),
-    inset 0 0 0 8px rgba(150, 38, 48, calc(var(--kf-opacity) * 0.24)),
-    inset 0 1px 32px rgba(70, 217, 236, calc(var(--kf-opacity) * 0.16));
+    inset 0 0 0 8px color-mix(in srgb, var(--kf-theme-secondary) calc(var(--kf-opacity) * 26%), transparent),
+    inset 0 1px 34px color-mix(in srgb, var(--kf-theme-primary) calc(var(--kf-opacity) * 20%), transparent);
+  transition: background-color 260ms ease, box-shadow 260ms ease;
   overflow: hidden;
   text-shadow:
     0 1px 3px rgba(0, 0, 0, 0.88),
@@ -121,9 +130,9 @@ body,
   background: radial-gradient(
     circle at 50% 50%,
     rgba(246, 211, 136, 0.14) 0%,
-    rgba(70, 217, 236, 0.09) 28%,
+    color-mix(in srgb, var(--kf-theme-primary) 11%, transparent) 28%,
     rgba(246, 211, 136, 0.06) 50%,
-    rgba(70, 217, 236, 0.025) 68%,
+    color-mix(in srgb, var(--kf-theme-secondary) 5%, transparent) 68%,
     transparent 80%
   );
   transform: scale(0.22);
@@ -140,7 +149,7 @@ body,
   box-shadow:
     inset 0 0 0 1.5px rgba(246, 211, 136, 0.32),
     inset 0 0 16px rgba(246, 211, 136, 0.18),
-    inset 0 0 28px rgba(70, 217, 236, 0.13);
+    inset 0 0 28px color-mix(in srgb, var(--kf-theme-primary) 18%, transparent);
 }
 
 .kf-edge-breath::before {
@@ -153,13 +162,12 @@ body,
   opacity: 0;
   background: linear-gradient(
     115deg,
-    transparent 16%,
-    rgba(255, 240, 194, 0.58) 36%,
-    rgba(70, 217, 236, 0.52) 50%,
-    rgba(246, 211, 136, 0.54) 64%,
-    transparent 84%
+    transparent 12%,
+    rgba(255, 240, 194, 0.58) 34%,
+    color-mix(in srgb, var(--kf-theme-primary) 54%, transparent) 50%,
+    rgba(246, 211, 136, 0.54) 66%,
+    transparent 88%
   );
-  background-size: 220% 220%;
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
@@ -171,6 +179,11 @@ body,
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Pre-promote staged breath nodes on Frame 1 so GPU layers are warm before animation starts */
+  .kf-shell:not(.reduce-motion) .kf-breath-node {
+    will-change: transform;
+  }
+
   .kf-shell.kf-breathing:not(.reduce-motion) .kf-breath-wave {
     will-change: transform, opacity;
     animation: kfBreathWaveOut var(--kf-wave-duration, 340ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -181,6 +194,7 @@ body,
   }
 
   .kf-shell.kf-breathing:not(.reduce-motion) .kf-tapestry {
+    will-change: transform, opacity;
     animation: kfTapestryBreath 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
@@ -205,7 +219,7 @@ body,
     box-shadow:
       inset 0 0 0 1px rgba(255, 236, 180, 0.42),
       inset 0 0 12px rgba(246, 211, 136, 0.12),
-      inset 0 0 8px rgba(70, 217, 236, 0.08);
+      inset 0 0 8px color-mix(in srgb, var(--kf-theme-primary) 12%, transparent);
     animation: kfSurfaceRimGlow 340ms cubic-bezier(0.25, 0.85, 0.35, 1) var(--kf-breath-delay, 0ms) both;
   }
 
@@ -213,19 +227,20 @@ body,
     content: '';
     position: absolute;
     inset: 0;
+    left: -60%;
+    right: -60%;
     border-radius: inherit;
     pointer-events: none;
     z-index: 6;
     opacity: 0;
+    will-change: transform, opacity;
     background: linear-gradient(
       112deg,
-      transparent 18%,
-      rgba(255, 240, 194, 0.12) 45%,
-      rgba(70, 217, 236, 0.11) 55%,
-      transparent 82%
+      transparent 28%,
+      rgba(255, 240, 194, 0.14) 47%,
+      color-mix(in srgb, var(--kf-theme-primary) 16%, transparent) 53%,
+      transparent 72%
     );
-    background-size: 220% 100%;
-    background-position: 100% 0%;
     animation: kfSurfaceShimmer 340ms cubic-bezier(0.25, 0.85, 0.35, 1) var(--kf-breath-delay, 0ms) both;
   }
 
@@ -245,6 +260,7 @@ body,
   }
 
   .kf-shell.kf-breathing:not(.reduce-motion) .kf-edge-breath::before {
+    will-change: opacity;
     animation: kfEdgeShimmer 380ms cubic-bezier(0.22, 1, 0.36, 1) var(--kf-edge-delay, 170ms) both;
   }
 }
@@ -309,17 +325,17 @@ body,
 @keyframes kfSurfaceShimmer {
   0% {
     opacity: 0;
-    background-position: 100% 0%;
+    transform: translate3d(36%, 0, 0);
   }
   34% {
-    opacity: 0.68;
+    opacity: 0.72;
   }
   68% {
-    opacity: 0.3;
+    opacity: 0.32;
   }
   100% {
     opacity: 0;
-    background-position: 0% 0%;
+    transform: translate3d(-36%, 0, 0);
   }
 }
 
@@ -354,14 +370,12 @@ body,
 @keyframes kfEdgeShimmer {
   0% {
     opacity: 0;
-    background-position: 0% 0%;
   }
   35% {
-    opacity: 0.75;
+    opacity: 0.78;
   }
   100% {
     opacity: 0;
-    background-position: 100% 100%;
   }
 }
 
@@ -467,13 +481,13 @@ dialog.kf-dialog {
   border: 2px solid var(--kf-lead-gold-bright);
   border-radius: 20px;
   background:
-    radial-gradient(ellipse at 20% 0%, rgba(30, 168, 184, 0.2), transparent 55%),
-    radial-gradient(ellipse at 85% 100%, rgba(196, 109, 52, 0.16), transparent 55%),
-    linear-gradient(165deg, rgba(14, 38, 39, 0.96) 0%, rgba(7, 20, 21, 0.98) 100%);
+    radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--kf-theme-primary-deep) 24%, transparent), transparent 55%),
+    radial-gradient(ellipse at 85% 100%, color-mix(in srgb, var(--kf-theme-secondary) 18%, transparent), transparent 55%),
+    linear-gradient(165deg, rgba(var(--kf-theme-card-rgb), 0.96) 0%, rgba(var(--kf-theme-surface-rgb), 0.98) 100%);
   color: var(--kf-ivory);
   box-shadow:
     0 28px 72px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(70, 217, 236, 0.22),
+    0 0 0 1px color-mix(in srgb, var(--kf-theme-primary) 26%, transparent),
     inset 0 0 0 4px rgba(220, 162, 72, 0.12),
     inset 0 1px 0 rgba(246, 211, 136, 0.4);
   max-width: min(640px, 92vw);
@@ -555,7 +569,7 @@ dialog.kf-dialog[open] {
     circle at var(--kf-reveal-origin, 46px 41px),
     transparent max(0%, calc(var(--kf-iris-r) - 24%)),
     rgba(246, 211, 136, 0.07) max(0%, calc(var(--kf-iris-r) - 14%)),
-    rgba(70, 217, 236, 0.1) max(0%, calc(var(--kf-iris-r) - 7%)),
+    color-mix(in srgb, var(--kf-theme-primary) 13%, transparent) max(0%, calc(var(--kf-iris-r) - 7%)),
     rgba(246, 211, 136, 0.04) max(0%, calc(var(--kf-iris-r) - 2%)),
     transparent var(--kf-iris-r)
   );
@@ -748,18 +762,26 @@ dialog::backdrop {
 }
 
 .kf-btn-primary {
-  background: linear-gradient(135deg, rgba(30, 168, 184, 0.42), rgba(12, 88, 100, 0.62));
-  border-color: var(--kf-cerulean);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--kf-theme-primary-deep) 52%, transparent),
+    color-mix(in srgb, var(--kf-theme-primary-deep) 72%, rgba(6, 14, 18, 0.85))
+  );
+  border-color: var(--kf-theme-primary);
   color: #ffffff;
   box-shadow:
-    0 0 12px rgba(70, 217, 236, 0.18),
-    inset 0 1px 0 rgba(180, 246, 255, 0.36);
+    0 0 12px color-mix(in srgb, var(--kf-theme-primary) 24%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--kf-theme-primary) 42%, #ffffff);
 }
 
 .kf-btn-primary:hover {
-  background: linear-gradient(135deg, rgba(70, 217, 236, 0.5), rgba(30, 168, 184, 0.68));
-  border-color: #9af0fb;
-  box-shadow: 0 0 16px rgba(70, 217, 236, 0.34);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--kf-theme-primary) 54%, transparent),
+    color-mix(in srgb, var(--kf-theme-primary-deep) 78%, rgba(6, 14, 18, 0.8))
+  );
+  border-color: color-mix(in srgb, var(--kf-theme-primary) 65%, #ffffff);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--kf-theme-primary) 38%, transparent);
 }
 
 .kf-btn-danger {
@@ -791,8 +813,8 @@ dialog::backdrop {
 .kf-input:focus,
 .kf-textarea:focus,
 .kf-select:focus {
-  border-color: var(--kf-cerulean);
-  box-shadow: 0 0 0 2px rgba(70, 217, 236, 0.24);
+  border-color: var(--kf-theme-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--kf-theme-primary) 28%, transparent);
 }
 
 .kf-textarea {

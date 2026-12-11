@@ -10,6 +10,7 @@
     board: Board;
     projectPath: string;
     parseError?: string;
+    themeMotif?: string;
     onSelectTask: (task: Task) => void;
     onTogglePin: (taskID: string) => void;
     onCompleteTask: (taskID: string, projectPath: string) => void;
@@ -25,6 +26,7 @@
     board,
     projectPath,
     parseError,
+    themeMotif = '◆',
     onSelectTask,
     onTogglePin,
     onCompleteTask,
@@ -189,8 +191,8 @@
               <circle
                 cx="6"
                 cy="6"
-                r={isPinnedZone ? '1.4' : '1.2'}
-                fill={isPinnedZone ? '#46d9ec' : '#f6d388'}
+                r={isPinnedZone ? '1.45' : '1.25'}
+                fill={isPinnedZone ? 'var(--kf-theme-primary)' : 'var(--kf-theme-secondary)'}
               />
             </svg>
           {/each}
@@ -233,7 +235,7 @@
           </div>
 
           <button type="button" class="spec-open-btn" onclick={() => onSelectTask(task)}>
-            <div class="spec-rule" aria-hidden="true"><span class="rule-gem">◆</span></div>
+            <div class="spec-rule" aria-hidden="true"><span class="rule-gem">{themeMotif}</span></div>
             <h3 class="spec-title">{task.title}</h3>
             {#if task.description}
               <p class="spec-desc">{task.description}</p>
@@ -448,14 +450,19 @@
     font-size: 10.5px;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: var(--kf-cerulean);
+    color: var(--kf-theme-primary);
     flex-shrink: 0;
   }
 
   .zone-line {
     flex: 1;
     height: 1px;
-    background: linear-gradient(90deg, rgba(70, 217, 236, 0.55), rgba(220, 162, 72, 0.3), transparent);
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--kf-theme-primary) 58%, transparent),
+      rgba(220, 162, 72, 0.3),
+      transparent
+    );
   }
 
   .vine-separator {
@@ -491,17 +498,27 @@
     display: flex;
     flex-direction: column;
     border-radius: 16px;
-    border: 1.25px solid rgba(220, 162, 72, 0.48);
+    border: 1.25px solid color-mix(in srgb, var(--kf-theme-primary) 30%, rgba(220, 162, 72, 0.52));
     border-left: 3.5px solid var(--prio-color, var(--kf-gold));
     background:
-      radial-gradient(ellipse at 100% 0%, rgba(246, 211, 136, calc(var(--kf-opacity) * 0.12)), transparent 60%),
+      radial-gradient(
+        ellipse at 100% 0%,
+        color-mix(in srgb, var(--kf-theme-primary) calc(var(--kf-opacity) * 26% + 5%), transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        ellipse at 0% 100%,
+        color-mix(in srgb, var(--kf-theme-secondary) calc(var(--kf-opacity) * 18% + 3%), transparent),
+        transparent 58%
+      ),
       linear-gradient(
         155deg,
-        rgba(var(--kf-card-rgb), calc(var(--kf-opacity) * 0.92)) 0%,
-        rgba(6, 18, 22, calc(var(--kf-opacity) * 0.82)) 100%
+        rgba(var(--kf-theme-card-rgb), calc(var(--kf-opacity) * 0.94)) 0%,
+        rgba(var(--kf-theme-surface-rgb), calc(var(--kf-opacity) * 0.84)) 100%
       );
     box-shadow:
       0 6px 20px rgba(0, 0, 0, 0.28),
+      inset 0 1px 0 color-mix(in srgb, var(--kf-theme-primary) 28%, rgba(246, 211, 136, 0.28)),
       inset 0 0 0 1px rgba(246, 211, 136, 0.14);
     transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms ease, box-shadow 160ms ease, opacity 220ms ease;
     overflow: hidden;
@@ -509,26 +526,35 @@
 
   .kf-specimen:hover {
     transform: translateY(-2px);
-    border-color: rgba(246, 211, 136, 0.88);
+    border-color: color-mix(in srgb, var(--kf-theme-primary) 54%, rgba(246, 211, 136, 0.9));
     border-left-color: var(--prio-color, var(--kf-ochre));
     box-shadow:
       0 12px 28px rgba(0, 0, 0, 0.42),
-      0 0 16px rgba(220, 162, 72, 0.2);
+      0 0 18px color-mix(in srgb, var(--kf-theme-primary) 26%, rgba(220, 162, 72, 0.2));
   }
 
   .kf-specimen.pinned {
-    border-color: rgba(70, 217, 236, 0.78);
+    border-color: color-mix(in srgb, var(--kf-theme-primary) 82%, rgba(246, 211, 136, 0.4));
     background:
-      radial-gradient(ellipse at 100% 0%, rgba(70, 217, 236, calc(var(--kf-opacity) * 0.22 + 0.04)), transparent 62%),
+      radial-gradient(
+        ellipse at 100% 0%,
+        color-mix(in srgb, var(--kf-theme-primary) calc(var(--kf-opacity) * 34% + 8%), transparent),
+        transparent 64%
+      ),
+      radial-gradient(
+        ellipse at 0% 100%,
+        color-mix(in srgb, var(--kf-theme-secondary) calc(var(--kf-opacity) * 20% + 4%), transparent),
+        transparent 56%
+      ),
       linear-gradient(
         155deg,
-        rgba(14, 42, 48, calc(var(--kf-opacity) * 0.94)) 0%,
-        rgba(7, 22, 26, calc(var(--kf-opacity) * 0.84)) 100%
+        rgba(var(--kf-theme-pinned-rgb), calc(var(--kf-opacity) * 0.95)) 0%,
+        rgba(var(--kf-theme-surface-rgb), calc(var(--kf-opacity) * 0.86)) 100%
       );
     box-shadow:
       0 8px 24px rgba(0, 0, 0, 0.35),
-      0 0 20px rgba(70, 217, 236, 0.18),
-      inset 0 1px 0 rgba(183, 245, 253, 0.36);
+      0 0 22px color-mix(in srgb, var(--kf-theme-primary) 24%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--kf-theme-primary) 46%, #ffffff);
   }
 
   .kf-specimen.is-landing {
@@ -570,15 +596,15 @@
   }
 
   .pinned .spec-id {
-    color: #9bf1fc;
+    color: color-mix(in srgb, var(--kf-theme-primary) 72%, #ffffff);
   }
 
   .flight-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--kf-cerulean);
-    box-shadow: 0 0 8px var(--kf-cerulean);
+    background: var(--kf-theme-primary);
+    box-shadow: 0 0 8px var(--kf-theme-primary);
   }
 
   .spec-actions {
@@ -611,9 +637,9 @@
   }
 
   .pin-jewel.active {
-    border-color: var(--kf-cerulean);
-    background: rgba(70, 217, 236, 0.2);
-    color: #d6f9ff;
+    border-color: var(--kf-theme-primary);
+    background: color-mix(in srgb, var(--kf-theme-primary) 24%, transparent);
+    color: color-mix(in srgb, var(--kf-theme-primary) 35%, #ffffff);
   }
 
   .land-jewel {
@@ -633,7 +659,7 @@
   .pin-jewel:focus-visible,
   .land-jewel:focus-visible,
   .spec-open-btn:focus-visible {
-    outline: 2px solid var(--kf-cerulean);
+    outline: 2px solid var(--kf-theme-primary);
     outline-offset: 2px;
   }
 
@@ -658,9 +684,9 @@
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(246, 211, 136, 0.58) 28%,
-      rgba(70, 217, 236, 0.42) 50%,
-      rgba(246, 211, 136, 0.58) 72%,
+      rgba(246, 211, 136, 0.56) 28%,
+      color-mix(in srgb, var(--kf-theme-primary) 54%, transparent) 50%,
+      rgba(246, 211, 136, 0.56) 72%,
       transparent 100%
     );
     display: flex;
@@ -669,9 +695,9 @@
   }
 
   .rule-gem {
-    font-size: 7px;
-    color: var(--kf-ochre);
-    background: rgba(10, 24, 28, 0.85);
+    font-size: 8px;
+    color: color-mix(in srgb, var(--kf-theme-primary) 55%, var(--kf-ochre));
+    background: rgba(var(--kf-theme-card-rgb), 0.88);
     padding: 0 5px;
     line-height: 1;
   }
@@ -727,9 +753,9 @@
     font-size: 10px;
     padding: 1px 7px;
     border-radius: 999px;
-    border: 1px solid rgba(220, 162, 72, 0.38);
-    background: rgba(220, 162, 72, 0.1);
-    color: var(--kf-ochre);
+    border: 1px solid color-mix(in srgb, var(--kf-theme-primary) 42%, rgba(220, 162, 72, 0.42));
+    background: color-mix(in srgb, var(--kf-theme-primary) 13%, rgba(220, 162, 72, 0.08));
+    color: color-mix(in srgb, var(--kf-theme-primary) 34%, var(--kf-ochre));
   }
 
   .agent-quill {
@@ -756,14 +782,19 @@
     border-radius: 120px 120px 24px 24px;
     border: 1.5px solid var(--kf-lead-gold-bright);
     background:
-      radial-gradient(ellipse at 50% 14%, rgba(246, 211, 136, calc(var(--kf-opacity) * 0.14)), transparent 55%),
+      radial-gradient(
+        ellipse at 50% 14%,
+        color-mix(in srgb, var(--kf-theme-primary) calc(var(--kf-opacity) * 24% + 5%), transparent),
+        transparent 58%
+      ),
       linear-gradient(
         180deg,
-        rgba(12, 34, 38, calc(var(--kf-opacity) * 0.88)) 0%,
-        rgba(7, 20, 24, calc(var(--kf-opacity) * 0.84)) 100%
+        rgba(var(--kf-theme-card-rgb), calc(var(--kf-opacity) * 0.9)) 0%,
+        rgba(var(--kf-theme-surface-rgb), calc(var(--kf-opacity) * 0.85)) 100%
       );
     box-shadow:
       0 18px 46px rgba(0, 0, 0, 0.42),
+      0 0 28px color-mix(in srgb, var(--kf-theme-primary) 16%, transparent),
       inset 0 0 0 3px rgba(220, 162, 72, 0.12),
       inset 0 1px 0 rgba(255, 240, 194, 0.42);
     display: flex;
@@ -875,11 +906,15 @@
     border-radius: 14px;
     border: 1px dashed rgba(246, 211, 136, 0.44);
     background:
-      radial-gradient(ellipse at 0% 0%, rgba(220, 162, 72, calc(var(--kf-opacity) * 0.14 + 0.03)), transparent 64%),
+      radial-gradient(
+        ellipse at 0% 0%,
+        color-mix(in srgb, var(--kf-theme-secondary) calc(var(--kf-opacity) * 20% + 4%), transparent),
+        transparent 64%
+      ),
       linear-gradient(
         160deg,
-        rgba(20, 30, 32, calc(var(--kf-opacity) * 0.84)) 0%,
-        rgba(10, 20, 22, calc(var(--kf-opacity) * 0.78)) 100%
+        rgba(var(--kf-theme-card-rgb), calc(var(--kf-opacity) * 0.86)) 0%,
+        rgba(var(--kf-theme-surface-rgb), calc(var(--kf-opacity) * 0.8)) 100%
       );
     box-shadow:
       0 4px 14px rgba(0, 0, 0, 0.22),
@@ -938,9 +973,9 @@
   }
 
   .note-action-btn.save {
-    border-color: var(--kf-cerulean);
-    color: #e6fbff;
-    background: rgba(24, 118, 132, 0.45);
+    border-color: var(--kf-theme-primary);
+    color: color-mix(in srgb, var(--kf-theme-primary) 26%, #ffffff);
+    background: color-mix(in srgb, var(--kf-theme-primary-deep) 46%, transparent);
   }
 
   .note-action-btn.danger:hover {

@@ -120,7 +120,9 @@ All artwork is drawn inside `TriptychShell`'s `viewBox="0 0 460 278"` using thre
 
 ---
 
-## 5. Registering in the Catalog
+## 5. Registering in the Catalog & Board Theme Palette
+
+Every Still Waters artwork also defines the **living stained-glass board theme** (`theme: StillWatersTheme`) for any project that uses it. When a project board is active, `App.svelte` resolves its artwork and cascades `--kf-theme-*` custom properties across the window shell, backdrop tapestry, side rails, task specimen cards, pinned glows, notes, perimeter hover ripples (`edgeHighlight.ts`), bottom corner medallions, tabs, and Grand Aviary project cards.
 
 1. Import the new component in `frontend/src/lib/stillWatersCatalog.ts`.
 2. Add an entry to `STILL_WATERS_CATALOG`:
@@ -129,7 +131,15 @@ All artwork is drawn inside `TriptychShell`'s `viewBox="0 0 460 278"` using thre
    - `subtitle`: Concise visual tagline shown alongside the name.
    - `category`: `'project'` (for a specific repo emblem) or `'generic'` (for universal artwork).
    - `matchSlugs`: Optional array of project slugs/prefixes (e.g. `['owl']`) for automatic matching when `project.art` is unset.
-   - `accentColor`: Hex color matching the piece's apex jewel.
+   - `accentColor`: Hex color matching the piece's apex jewel (same as `theme.primary`).
+   - `theme`: A `StillWatersTheme` object derived directly from the artwork's stained-glass gradients:
+     - `primary`: Luminous jewel highlight (matches `accentColor`; drives borders, active glows, filigree gems, and hover ripples).
+     - `primaryDeep`: Saturated deeper jewel midtone (primary buttons, upper-left shell wash).
+     - `secondary`: Complementary stained-glass jewel (matches `sideJewelColor`; drives secondary corner washes, tab ribbons, and note tints).
+     - `surfaceRgb`: Deep translucent stained-glass base RGB triplet (`"r, g, b"`, keep luminance very low — ~6–24 per channel — so ivory typography stays crisp over any wallpaper).
+     - `cardRgb`: Slightly lighter dark-glass RGB triplet (`"r, g, b"`, ~10–38 per channel) for task specimen cards and notes.
+     - `pinnedRgb`: Richer jewel-dark RGB triplet (`"r, g, b"`, ~14–56 per channel) for queued/pinned cards.
+     - `motifGlyph`: Single distinctive decorative Unicode glyph (e.g., `◆`, `☽`, `❀`, `❖`, `✧`, `☾`, `✿`, `⚙`) rendered in task specimen divider gems.
    - `component`: The imported Svelte component.
 
 ---
@@ -148,4 +158,8 @@ All artwork is drawn inside `TriptychShell`'s `viewBox="0 0 460 278"` using thre
    ```sh
    make install
    ```
-4. Check the new piece in both **Still Waters** (full size + click ripple + focus animation) and **Settings** (176px miniature preview), and verify it looks composed with **Reduce Motion** enabled.
+4. Visually verify the piece across all surfaces:
+   - **Still Waters** (full size + click ripple + focus animation + arch backdrop harmony)
+   - **Open Tasks & Notes** (task specimen card tints, divider motif glyph, pinned glow, tag chips, hover perimeter ripple, and crisp ivory text & semantic priority legibility)
+   - **Tabs & Grand Aviary (Home)** (tab cameo crown/ribbon colors and Home project card jewel glow)
+   - **Settings** (176px miniature preview), plus **Reduce Motion**, **High Contrast**, and **0% Fully Transparent** modes.

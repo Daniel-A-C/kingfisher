@@ -218,6 +218,7 @@ export interface ProjectOverview {
   slug: string;
   name: string;
   prefix: string;
+  art?: string;
   path: string;
   last_opened: string;
   is_open: boolean;

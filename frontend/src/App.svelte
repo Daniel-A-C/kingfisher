@@ -13,6 +13,11 @@
     type CornerOrigin,
   } from './lib/cornerReveal';
   import { matchesBinding, resolveKeybindings } from './lib/keybindings';
+  import {
+    getAutoMatchedArt,
+    getThemeStyleVars,
+    resolveStillWatersArt,
+  } from './lib/stillWatersCatalog';
   import type {
     AIConfig,
     AppState,
@@ -121,6 +126,12 @@
     activeBoard ? activeBoard.tasks.filter((t) => t.status === 'done').length : 0
   );
   let showingHome = $derived(homeOpen || (!activeBoard && appState.projects.length > 0));
+  let activeArtMeta = $derived(
+    activeBoard && !showingHome
+      ? resolveStillWatersArt(activeBoard.project.art, activeBoard.project.name)
+      : getAutoMatchedArt('kingfisher')
+  );
+  let themeStyleVars = $derived(getThemeStyleVars(activeArtMeta));
   let currentView = $derived<ViewMode>(
     showingHome ? 'home' : activeBoard ? (chronicleOpen ? 'chronicle' : 'tasks') : 'empty'
   );
@@ -338,6 +349,7 @@
         applyOpacityVar(state.preferences.opacity);
       },
       onWindowSummoned: ({ source }) => {
+        isWindowHidden = false;
         triggerOpeningBreath(source);
       },
     });
@@ -808,6 +820,7 @@
 <main
   bind:this={shellEl}
   class="kf-shell"
+  style={themeStyleVars}
   class:high-contrast={appState.preferences.high_contrast}
   class:reduce-motion={appState.preferences.reduce_motion}
   class:fully-transparent={appState.preferences.opacity <= 0.001}
@@ -823,9 +836,9 @@
   >
     <defs>
       <radialGradient id="kfTapestryHalo" cx="50%" cy="46%" r="48%">
-        <stop offset="0%" stop-color="rgba(150, 38, 48, 0.24)" />
+        <stop offset="0%" stop-color={activeArtMeta.theme.secondary} stop-opacity="0.24" />
         <stop offset="45%" stop-color="rgba(220, 162, 72, 0.1)" />
-        <stop offset="78%" stop-color="rgba(30, 168, 184, 0.08)" />
+        <stop offset="78%" stop-color={activeArtMeta.theme.primaryDeep} stop-opacity="0.11" />
         <stop offset="100%" stop-color="transparent" />
       </radialGradient>
       <radialGradient id="kfTapestryProxGrad" cx="50%" cy="50%" r="50%">
@@ -861,7 +874,7 @@
     <circle cx="700" cy="430" r="340" fill="url(#kfTapestryHalo)" />
     <circle cx="700" cy="430" r="320" fill="none" stroke="rgba(246, 211, 136, 0.16)" stroke-width="1.4" />
     <circle cx="700" cy="430" r="292" fill="none" stroke="rgba(220, 162, 72, 0.12)" stroke-width="1" stroke-dasharray="6 8" />
-    <circle cx="700" cy="430" r="248" fill="none" stroke="rgba(70, 217, 236, 0.1)" stroke-width="1" />
+    <circle cx="700" cy="430" r="248" fill="none" stroke={activeArtMeta.theme.primary} stroke-opacity="0.13" stroke-width="1" />
     <!-- Sweeping Horta whiplash mural tendrils -->
     <path
       d="M-20 760 C 180 620, 260 440, 420 490 C 560 530, 510 740, 700 680 C 890 620, 840 430, 1010 470 C 1170 510, 1240 660, 1420 590"
@@ -872,14 +885,15 @@
     <path
       d="M-20 260 C 200 180, 310 340, 480 230 C 620 140, 780 140, 920 230 C 1090 340, 1200 180, 1420 260"
       fill="none"
-      stroke="rgba(70, 217, 236, 0.11)"
+      stroke={activeArtMeta.theme.primary}
+      stroke-opacity="0.14"
       stroke-width="1.6"
     />
     <!-- Subtle mouse-reactive luminous ripple layer masked strictly onto the filigree lines -->
     <g mask="url(#kfTapestryRippleMask)">
       <circle cx="700" cy="430" r="320" fill="none" stroke="rgba(255, 238, 182, 0.56)" stroke-width="2.1" />
       <circle cx="700" cy="430" r="292" fill="none" stroke="rgba(246, 211, 136, 0.48)" stroke-width="1.6" stroke-dasharray="6 8" />
-      <circle cx="700" cy="430" r="248" fill="none" stroke="rgba(130, 238, 252, 0.36)" stroke-width="1.6" />
+      <circle cx="700" cy="430" r="248" fill="none" stroke={activeArtMeta.theme.primary} stroke-opacity="0.46" stroke-width="1.6" />
       <path
         d="M-20 760 C 180 620, 260 440, 420 490 C 560 530, 510 740, 700 680 C 890 620, 840 430, 1010 470 C 1170 510, 1240 660, 1420 590"
         fill="none"
@@ -889,7 +903,8 @@
       <path
         d="M-20 260 C 200 180, 310 340, 480 230 C 620 140, 780 140, 920 230 C 1090 340, 1200 180, 1420 260"
         fill="none"
-        stroke="rgba(130, 238, 252, 0.38)"
+        stroke={activeArtMeta.theme.primary}
+        stroke-opacity="0.48"
         stroke-width="2.2"
       />
     </g>
@@ -920,7 +935,7 @@
         stroke="rgba(220, 162, 72, 0.55)"
         stroke-width="1.1"
       />
-      <circle cx="6" cy="200" r="2.2" fill="#46d9ec" />
+      <circle cx="6" cy="200" r="2.2" fill={activeArtMeta.theme.primary} />
     </svg>
   {/each}
 
@@ -969,6 +984,7 @@
         board={activeBoard}
         projectPath={appState.active_tab}
         parseError={activeError}
+        themeMotif={activeArtMeta.theme.motifGlyph}
         onSelectTask={(t) => (selectedTaskID = t.id)}
         onTogglePin={handleTogglePin}
         onCompleteTask={handleCompleteTask}

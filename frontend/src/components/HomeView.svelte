@@ -1,5 +1,6 @@
 <script lang="ts">
   import { edgeHighlight } from '../lib/edgeHighlight';
+  import { resolveStillWatersArt } from '../lib/stillWatersCatalog';
   import type { ProjectOverview } from '../lib/types';
 
   interface Props {
@@ -371,16 +372,18 @@
   {:else}
     <div class="project-grid">
       {#each filteredAndSorted as proj (proj.path)}
+        {@const projArt = resolveStillWatersArt(proj.art, proj.name)}
         <article
           class="project-card"
           class:is-open={proj.is_open}
           class:is-active={proj.is_active}
+          style="--kf-card-accent: {projArt.theme.primary}; --kf-card-deep: {projArt.theme.primaryDeep}; --kf-card-secondary: {projArt.theme.secondary}; --kf-card-surface-rgb: {projArt.theme.cardRgb}; --kf-card-base-rgb: {projArt.theme.surfaceRgb};"
           use:edgeHighlight
         >
           <!-- Decorative Art Nouveau top arch accent -->
           <svg class="card-arch-ornament" viewBox="0 0 280 14" preserveAspectRatio="none" aria-hidden="true">
             <path d="M8 12 Q 140 -2, 272 12" fill="none" stroke="rgba(246, 211, 136, 0.52)" stroke-width="1.2" />
-            <circle cx="140" cy="5" r="2.2" fill="#46d9ec" />
+            <circle cx="140" cy="5" r="2.4" fill={projArt.theme.primary} />
           </svg>
 
           <header class="card-head">
@@ -588,6 +591,8 @@
   }
 
   .medallion {
+    position: relative;
+    overflow: hidden;
     padding: 13px 16px;
     border-radius: 16px;
     border: 1px solid var(--kf-lead-gold);
@@ -737,39 +742,49 @@
     gap: 12px;
     padding: 18px 18px 14px;
     border-radius: 22px 22px 14px 14px;
-    border: 1.5px solid rgba(220, 162, 72, 0.5);
+    border: 1.5px solid color-mix(in srgb, var(--kf-card-accent, #46d9ec) 30%, rgba(220, 162, 72, 0.52));
     background:
-      radial-gradient(ellipse at 50% 0%, rgba(30, 168, 184, 0.14), transparent 60%),
+      radial-gradient(
+        ellipse at 50% 0%,
+        color-mix(in srgb, var(--kf-card-accent, #46d9ec) 22%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        ellipse at 100% 100%,
+        color-mix(in srgb, var(--kf-card-secondary, #c83e47) 14%, transparent),
+        transparent 56%
+      ),
       linear-gradient(
         180deg,
-        rgba(14, 37, 39, calc(var(--kf-opacity) * 0.88)) 0%,
-        rgba(8, 22, 23, calc(var(--kf-opacity) * 0.82)) 100%
+        rgba(var(--kf-card-surface-rgb, 14, 37, 39), calc(var(--kf-opacity) * 0.9)) 0%,
+        rgba(var(--kf-card-base-rgb, 8, 22, 23), calc(var(--kf-opacity) * 0.84)) 100%
       );
     box-shadow:
       0 10px 26px rgba(0, 0, 0, 0.32),
-      inset 0 1px 0 rgba(246, 211, 136, 0.26);
+      inset 0 1px 0 color-mix(in srgb, var(--kf-card-accent, #46d9ec) 30%, rgba(246, 211, 136, 0.3));
+    overflow: hidden;
     transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
   }
 
   .project-card.is-active {
-    border-color: var(--kf-cerulean);
+    border-color: var(--kf-card-accent, var(--kf-cerulean));
     box-shadow:
       0 12px 30px rgba(0, 0, 0, 0.4),
-      0 0 18px rgba(70, 217, 236, 0.2),
-      inset 0 1px 0 rgba(183, 245, 253, 0.4);
+      0 0 20px color-mix(in srgb, var(--kf-card-accent, #46d9ec) 26%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--kf-card-accent, #46d9ec) 44%, #ffffff);
   }
 
   .project-card:has(.card-primary-btn:hover) {
-    border-color: var(--kf-ochre);
+    border-color: color-mix(in srgb, var(--kf-card-accent, #46d9ec) 52%, var(--kf-ochre));
     transform: translateY(-2px);
     box-shadow:
       0 16px 34px rgba(0, 0, 0, 0.42),
-      0 0 18px rgba(220, 162, 72, 0.22),
+      0 0 20px color-mix(in srgb, var(--kf-card-accent, #46d9ec) 24%, rgba(220, 162, 72, 0.2)),
       inset 0 1px 0 rgba(246, 211, 136, 0.48);
   }
 
   .project-card:has(.card-primary-btn:focus-visible) {
-    outline: 2.5px solid var(--kf-cerulean);
+    outline: 2.5px solid var(--kf-card-accent, var(--kf-cerulean));
     outline-offset: 3px;
   }
 

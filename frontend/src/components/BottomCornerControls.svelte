@@ -103,7 +103,7 @@
         cx="12.5"
         cy="12.5"
         r="3"
-        fill="#46d9ec"
+        fill="var(--kf-theme-primary)"
         stroke="#f6d388"
         stroke-width="0.95"
       />
@@ -149,7 +149,7 @@
         <radialGradient id="kfSetAura" cx="50%" cy="50%" r="48%">
           <stop offset="0%" stop-color="#f6d388" stop-opacity="0.34" />
           <stop offset="50%" stop-color="#c46d34" stop-opacity="0.18" />
-          <stop offset="100%" stop-color="#962630" stop-opacity="0" />
+          <stop offset="100%" stop-color="var(--kf-theme-secondary)" stop-opacity="0" />
         </radialGradient>
         <linearGradient id="kfSetGold" x1="12%" y1="0%" x2="88%" y2="100%">
           <stop offset="0%" stop-color="#fff0c2" />
@@ -163,7 +163,7 @@
         </linearGradient>
         <linearGradient id="kfSetCerulean" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stop-color="#bdfaff" />
-          <stop offset="48%" stop-color="#46d9ec" />
+          <stop offset="48%" stop-color="var(--kf-theme-primary)" />
           <stop offset="100%" stop-color="#0f6c7c" />
         </linearGradient>
         <clipPath id="kfSetClip">
@@ -205,10 +205,10 @@
             stroke-dasharray="3.5 4.5"
             opacity="0.62"
           />
-          <circle cx="64" cy="22" r="2" fill="#46d9ec" />
-          <circle cx="106" cy="64" r="2" fill="#46d9ec" />
-          <circle cx="64" cy="106" r="2" fill="#46d9ec" />
-          <circle cx="22" cy="64" r="2" fill="#46d9ec" />
+          <circle cx="64" cy="22" r="2" fill="var(--kf-theme-primary)" />
+          <circle cx="106" cy="64" r="2" fill="var(--kf-theme-primary)" />
+          <circle cx="64" cy="106" r="2" fill="var(--kf-theme-primary)" />
+          <circle cx="22" cy="64" r="2" fill="var(--kf-theme-primary)" />
         </g>
 
         <!-- Rotating Art Nouveau sunburst / filigree astrolabe gear -->
@@ -258,7 +258,7 @@
         cx="64"
         cy="120.5"
         r="2.8"
-        fill="#46d9ec"
+        fill="var(--kf-theme-primary)"
         stroke="#f6d388"
         stroke-width="1.2"
       />
@@ -339,7 +339,7 @@
         cx="12.5"
         cy="12.5"
         r="3"
-        fill="#46d9ec"
+        fill="var(--kf-theme-primary)"
         stroke="#f6d388"
         stroke-width="0.95"
       />
@@ -394,7 +394,7 @@
         <radialGradient id="kfChrAura" cx="52%" cy="48%" r="48%">
           <stop offset="0%" stop-color="#c83e47" stop-opacity="0.34" />
           <stop offset="48%" stop-color="#f6d388" stop-opacity="0.2" />
-          <stop offset="100%" stop-color="#46d9ec" stop-opacity="0" />
+          <stop offset="100%" stop-color="var(--kf-theme-primary)" stop-opacity="0" />
         </radialGradient>
         <linearGradient id="kfChrGold" x1="12%" y1="0%" x2="88%" y2="100%">
           <stop offset="0%" stop-color="#fff0c2" />
@@ -408,7 +408,7 @@
         </linearGradient>
         <linearGradient id="kfChrCerulean" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stop-color="#bdfaff" />
-          <stop offset="48%" stop-color="#46d9ec" />
+          <stop offset="48%" stop-color="var(--kf-theme-primary)" />
           <stop offset="100%" stop-color="#148698" />
         </linearGradient>
         <clipPath id="kfChrClip">
@@ -455,7 +455,7 @@
         <path
           d="M22 92 C40 84, 52 96, 68 88 C84 80, 96 86, 108 78"
           fill="none"
-          stroke="#46d9ec"
+          stroke="var(--kf-theme-primary)"
           stroke-width="1.8"
           stroke-linecap="round"
           opacity="0.52"
@@ -505,12 +505,12 @@
               stroke-width="1.1"
             />
             <circle cx="76" cy="62" r="5" fill="#fff4d4" stroke="#e2ab50" stroke-width="1.3" />
-            <circle cx="76" cy="62" r="2.2" fill="#46d9ec" />
+            <circle cx="76" cy="62" r="2.2" fill="var(--kf-theme-primary)" />
           </g>
 
           <!-- Delicate starlight accents -->
           <circle cx="88" cy="36" r="2.1" fill="#fff0c2" />
-          <circle cx="96" cy="86" r="1.8" fill="#46d9ec" />
+          <circle cx="96" cy="86" r="1.8" fill="var(--kf-theme-primary)" />
         </g>
       </g>
 
@@ -519,7 +519,7 @@
         cx="64"
         cy="120.5"
         r="2.8"
-        fill="#46d9ec"
+        fill="var(--kf-theme-primary)"
         stroke="#f6d388"
         stroke-width="1.2"
       />
@@ -710,7 +710,7 @@
 
   .chronicle-medallion-btn:not(:disabled):hover .chronicle-orbit {
     transform: rotate(28deg);
-    stroke: #46d9ec;
+    stroke: var(--kf-theme-primary);
   }
 
   .chronicle-medallion-btn.is-active .chronicle-emblem {
@@ -718,7 +718,7 @@
   }
 
   .chronicle-medallion-btn.is-active .chronicle-orbit {
-    stroke: #46d9ec;
+    stroke: var(--kf-theme-primary);
   }
 
   /* Bloom pulse when a task lands in the Chronicle */

@@ -101,6 +101,7 @@ type Overview struct {
 	Slug       string      `json:"slug"`
 	Name       string      `json:"name"`
 	Prefix     string      `json:"prefix"`
+	Art        string      `json:"art,omitempty"`
 	Path       string      `json:"path"`
 	LastOpened string      `json:"last_opened"`
 	IsOpen     bool        `json:"is_open"`
@@ -144,10 +145,16 @@ func CollectAll(
 				b = loaded
 			}
 
+			var artID string
+			if b != nil {
+				artID = b.Project.Art
+			}
+
 			results[idx] = Overview{
 				Slug:       p.Slug,
 				Name:       p.Name,
 				Prefix:     p.Prefix,
+				Art:        artID,
 				Path:       p.Path,
 				LastOpened: p.LastOpened,
 				IsOpen:     openSet[p.Path],
