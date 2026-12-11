@@ -456,6 +456,25 @@
         return;
       }
 
+      // Prev / Next open tab cycling (⌘⇧[ / ⌘⇧] or ⌃Tab / ⌃⇧Tab)
+      const isPrevTab =
+        (e.metaKey && e.shiftKey && !e.altKey && (e.key === '[' || e.key === '{')) ||
+        (e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.key === 'Tab');
+      const isNextTab =
+        (e.metaKey && e.shiftKey && !e.altKey && (e.key === ']' || e.key === '}')) ||
+        (e.ctrlKey && !e.shiftKey && !e.metaKey && !e.altKey && e.key === 'Tab');
+      if (isPrevTab || isNextTab) {
+        const tabs = appState.open_tabs;
+        if (tabs.length > 1) {
+          e.preventDefault();
+          const curIdx = tabs.indexOf(appState.active_tab);
+          const delta = isPrevTab ? -1 : 1;
+          const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + tabs.length) % tabs.length;
+          handleSelectTab(tabs[nextIdx]);
+        }
+        return;
+      }
+
       // Cmd + 1..9 browser-style tab jumping
       if (meta && !e.shiftKey && !e.altKey && e.key >= '1' && e.key <= '9') {
         e.preventDefault();

@@ -22,6 +22,38 @@
   type SortMode = 'recent' | 'name' | 'tasks' | 'lines' | 'size' | 'commits';
   let query = $state('');
   let sortMode = $state<SortMode>('recent');
+  let searchInputEl: HTMLInputElement | undefined = $state();
+
+  function handleWindowKeydown(e: KeyboardEvent) {
+    if (document.querySelector('dialog[open]')) return;
+    const activeEl = document.activeElement;
+    const isTyping =
+      activeEl instanceof HTMLInputElement ||
+      activeEl instanceof HTMLTextAreaElement ||
+      activeEl instanceof HTMLSelectElement;
+    const meta = e.metaKey || e.ctrlKey;
+
+    // ⌘F -> Focus project search filter
+    if (meta && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      searchInputEl?.focus();
+      searchInputEl?.select();
+      return;
+    }
+
+    // ⌘R -> Rescan projects & Git telemetry
+    if (meta && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      if (!loading) onRefresh();
+      return;
+    }
+
+    // / -> Focus project search filter when not typing
+    if (!meta && !e.altKey && !isTyping && e.key === '/') {
+      e.preventDefault();
+      searchInputEl?.focus();
+    }
+  }
 
   let totals = $derived.by(() => {
     let projects = overviews.length;
@@ -154,6 +186,8 @@
     return fullPath.replace(/^\/(?:Users|home)\/[^/]+/, '~');
   }
 </script>
+
+<svelte:window onkeydown={handleWindowKeydown} />
 
 <section class="home-view kf-scroll">
   <!-- Lavishly Ornate Symmetrical Art Nouveau "The Grand Aviary" Pediment -->
@@ -303,11 +337,23 @@
     <div class="search-field">
       <label for="home-search" class="visually-hidden">Filter projects by name, prefix, branch, or language</label>
       <input
+        bind:this={searchInputEl}
         id="home-search"
         type="search"
         class="kf-input home-search-input"
-        placeholder="Filter by project, branch, or language (e.g. Go, Svelte)…"
+        placeholder="Filter by project, branch, or language… (⌘F or /)"
         bind:value={query}
+        onkeydown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (query) {
+              query = '';
+            } else {
+              searchInputEl?.blur();
+            }
+          }
+        }}
       />
     </div>
 
@@ -331,7 +377,7 @@
         class="kf-icon-pill"
         onclick={onRefresh}
         disabled={loading}
-        title="Rescan projects & Git telemetry"
+        title="Rescan projects & Git telemetry (⌘R)"
         aria-label="Rescan projects"
       >
         {loading ? '◌' : '↻'}

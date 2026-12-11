@@ -146,9 +146,12 @@
     }
   }
 
-  // Load Chronicle data whenever projectPath changes
+  let refreshTick = $state(0);
+
+  // Load Chronicle data whenever projectPath or refreshTick changes
   $effect(() => {
     const path = projectPath;
+    void refreshTick;
     expandedCommitHash = null;
     commitDetailCache = {};
     tooltip = null;
@@ -717,17 +720,46 @@
   }
 
   function handleWindowKeydown(e: KeyboardEvent) {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (document.querySelector('dialog[open]')) return;
     const activeEl = document.activeElement;
-    if (
+    const isTyping =
       activeEl instanceof HTMLInputElement ||
       activeEl instanceof HTMLTextAreaElement ||
-      activeEl instanceof HTMLSelectElement
-    ) {
+      activeEl instanceof HTMLSelectElement;
+
+    const meta = e.metaKey || e.ctrlKey;
+
+    // ⌘F -> Focus Chronicle search input
+    if (meta && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      searchInputEl?.focus();
+      searchInputEl?.select();
       return;
     }
+
+    // ⌘R -> Refresh Git Chronicle commits & working tree
+    if (meta && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      refreshTick += 1;
+      return;
+    }
+
+    if (isTyping) return;
     if (navStops.length === 0) return;
+
+    // ⌘← / ⌘→ -> Jump directly to Root (Repository Genesis) or Current / Present
+    if (meta && !e.altKey && !e.shiftKey && e.key === 'ArrowLeft') {
+      e.preventDefault();
+      selectStop(navStops[0], true);
+      return;
+    }
+    if (meta && !e.altKey && !e.shiftKey && e.key === 'ArrowRight') {
+      e.preventDefault();
+      selectStop(navStops[navStops.length - 1], true);
+      return;
+    }
+
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
 
     const currentIdx = navStops.findIndex((s) =>
       s.kind === 'day' && selectedTarget?.kind === 'day'
@@ -755,6 +787,12 @@
     } else if (e.key === '/') {
       e.preventDefault();
       searchInputEl?.focus();
+    } else if (e.key.toLowerCase() === 't') {
+      e.preventDefault();
+      showTasks = !showTasks;
+    } else if (e.key.toLowerCase() === 'g' && gitCommits.length > 0) {
+      e.preventDefault();
+      showCommits = !showCommits;
     }
   }
 
@@ -789,13 +827,17 @@
           bind:this={searchInputEl}
           type="search"
           class="search-input"
-          placeholder="Search tasks, notes, commits, tags… (/)"
+          placeholder="Search tasks, notes, commits, tags… (⌘F or /)"
           bind:value={searchQuery}
           onkeydown={(e) => {
-            if (e.key === 'Escape' && searchQuery) {
+            if (e.key === 'Escape') {
               e.preventDefault();
               e.stopPropagation();
-              searchQuery = '';
+              if (searchQuery) {
+                searchQuery = '';
+              } else {
+                searchInputEl?.blur();
+              }
             }
           }}
         />
@@ -847,7 +889,7 @@
             class="layer-pill task-pill"
             class:is-off={!showTasks}
             aria-pressed={showTasks}
-            title="Toggle completed tasks on vine"
+            title="Toggle completed tasks on vine (T)"
             onclick={() => (showTasks = !showTasks)}
           >
             ✦ {doneTasks.length} task{doneTasks.length === 1 ? '' : 's'}
@@ -858,7 +900,7 @@
               class="layer-pill git-pill"
               class:is-off={!showCommits}
               aria-pressed={showCommits}
-              title="Toggle Git commits on vine"
+              title="Toggle Git commits on vine (G)"
               onclick={() => (showCommits = !showCommits)}
             >
               ⎇ {gitCommits.length} commit{gitCommits.length === 1 ? '' : 's'}
@@ -875,7 +917,7 @@
               type="button"
               class="toolbar-btn"
               class:is-active={selectedTarget?.kind === 'root'}
-              title="Jump to Repository Genesis (Home)"
+              title="Jump to Repository Genesis (⌘← or Home)"
               onclick={() => selectStop({ kind: 'root' }, true)}
             >
               ⏮ Root
@@ -916,7 +958,7 @@
               type="button"
               class="toolbar-btn"
               class:is-active={selectedTarget?.kind === 'present'}
-              title="Jump to Present / In-Flight Work (End)"
+              title="Jump to Present / In-Flight Work (⌘→ or End)"
               onclick={() => selectStop({ kind: 'present' }, true)}
             >
               Now ⏭

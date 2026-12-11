@@ -62,8 +62,7 @@
     if (task) onClose();
   }
 
-  function handleSave(e: SubmitEvent) {
-    e.preventDefault();
+  function saveCurrentTask() {
     if (!task) return;
     const trimmed = title.trim();
     if (!trimmed) return;
@@ -82,6 +81,18 @@
       agent_notes: agentNotes,
     });
     dialogEl?.close();
+  }
+
+  function handleSave(e: SubmitEvent) {
+    e.preventDefault();
+    saveCurrentTask();
+  }
+
+  function handleFormKeydown(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'Enter' || e.key.toLowerCase() === 's')) {
+      e.preventDefault();
+      saveCurrentTask();
+    }
   }
 
   function handleDelete() {
@@ -103,7 +114,8 @@
   onclose={handleClose}
 >
   {#if task}
-    <form class="drawer-form" onsubmit={handleSave}>
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <form class="drawer-form" onsubmit={handleSave} onkeydown={handleFormKeydown}>
       <header class="drawer-header">
         <div>
           <span class="drawer-id">✦ {task.id}</span>
